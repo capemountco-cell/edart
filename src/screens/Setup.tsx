@@ -336,8 +336,10 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
             This Device on the iPhone, then pick the Mac again.
           </li>
           <li>
-            Bluetooth control does not work when the iPhone and this Mac are
-            signed in to the same Apple Account.
+            If the iPhone and this Mac share an Apple Account, the iPhone may
+            hold an old copy of Edart after you update it. Edart refreshes it by
+            itself; if it still won’t connect, forget the device on both sides
+            and pair again.
           </li>
         </ul>
         <div className="button-row">
