@@ -86,6 +86,11 @@ impl Settings {
         format!("{}/api/health", self.api_base())
     }
 
+    /// Where the backend's trading limits are read.
+    pub fn limits_url(&self) -> String {
+        format!("{}/api/trading/limits", self.api_base())
+    }
+
     pub fn view(&self, path: &Path) -> SettingsView {
         SettingsView {
             token_set: self.token.is_some(),
@@ -182,7 +187,11 @@ fn clean_api_base(base: &str) -> Result<Option<String>, String> {
 /// damaged one is an error, so a save does not silently wipe a token.
 pub fn load(path: &Path) -> Result<Settings, String> {
     match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text)
+        Ok(text) => serde_json::from_str::<Settings>(&text)
+            .map(|mut settings| {
+                settings.trading = settings.trading.upgraded();
+                settings
+            })
             .map_err(|e| format!("The settings file is damaged ({e}). Save the token again.")),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Settings::default()),
         Err(e) => Err(format!("Couldn’t read the settings file: {e}")),

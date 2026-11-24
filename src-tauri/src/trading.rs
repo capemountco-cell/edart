@@ -14,7 +14,7 @@ use edart_core::gesture::{Gesture, Screen};
 use edart_core::guard::{self, BuyInfo, Confirmation, GateError, OcrFrame, Rails};
 use edart_core::ledger::{self, Ledger, LedgerEvent, Now};
 use edart_core::settings;
-use edart_core::trading::{PendingBuy, TradingChange, TradingLimits, TradingView};
+use edart_core::trading::{PendingBuy, RemoteLimits, TradingChange, TradingLimits, TradingView};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::{agent, clock, ocr};
@@ -210,6 +210,63 @@ pub fn trading_set(app: AppHandle, change: TradingChange) -> Result<TradingView,
     settings::save(&path, &current).map_err(|e| format!("Couldn’t save the settings: {e}"))?;
     let _ = app.emit(CHANGED_EVENT, ());
     Ok(view(&app, &current.trading))
+}
+
+/// How often the backend's limits are read again.
+const REMOTE_EVERY: Duration = Duration::from_secs(60);
+
+/// Keep the trading limits in step with the backend, at launch and then
+/// every minute. Values from the backend are saved like a change on the
+/// Trading screen, so the rails, which read the settings before every
+/// gesture, use them within a minute. A backend that doesn't set limits
+/// (or can't be reached) leaves the Mac's own values alone.
+pub fn follow_remote_limits(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        sync_remote_limits(&app);
+        std::thread::sleep(REMOTE_EVERY);
+    });
+}
+
+fn sync_remote_limits(app: &AppHandle) {
+    let Ok(path) = crate::settings_path(app) else {
+        return;
+    };
+    let Ok(current) = settings::load(&path) else {
+        return;
+    };
+    let Some(token) = current.token.clone() else {
+        return;
+    };
+    let response = match crate::http::request(
+        "GET",
+        &current.limits_url(),
+        &[("x-edart-token", &token)],
+        None,
+        Duration::from_secs(10),
+        None,
+    ) {
+        Ok(r) if r.status == 200 => r,
+        _ => return,
+    };
+    let trading = current.trading.clone().sanitized();
+    let next =
+        match RemoteLimits::parse(response.body.as_bytes()).and_then(|r| r.applied_to(&trading)) {
+            Ok(Some(next)) => next,
+            Ok(None) => return,
+            Err(e) => {
+                eprintln!("edart: backend limits ignored: {e}");
+                return;
+            }
+        };
+    // Read again just before writing, so a change made meanwhile on this
+    // Mac (a new token, say) isn't lost.
+    let Ok(mut latest) = settings::load(&path) else {
+        return;
+    };
+    latest.trading = next;
+    if settings::save(&path, &latest).is_ok() {
+        let _ = app.emit(CHANGED_EVENT, ());
+    }
 }
 
 /// The newest lines of the ledger, newest first.

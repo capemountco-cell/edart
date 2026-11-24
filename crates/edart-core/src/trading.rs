@@ -22,6 +22,12 @@ pub const MAX_TRADES_RANGE: (u32, u32) = (1, 100);
 /// The most spent in a day can be set from one cent to a hundred dollars.
 pub const MAX_SPENT_RANGE: (Cents, Cents) = (1, 10_000);
 pub const MAX_STEPS_RANGE: (u32, u32) = (10, 300);
+/// The defaults that saved settings from before revision 1 are moved off,
+/// once: (amount per buy, buys a day, spent a day, steps per run).
+const OLD_DEFAULTS: (Cents, u32, Cents, u32) = (10, 10, 100, 120);
+/// What they move to: $1.00 a buy keeps Kalshi's rounded-up fee small,
+/// and 300 steps cover a whole 15-minute market.
+const UPGRADED: (Cents, u32, Cents, u32) = (100, 30, 1500, 300);
 const MAX_NAME_CHARS: usize = 40;
 /// The playbook and the request share the API's goal limit.
 pub const MAX_PLAYBOOK_CHARS: usize = 3000;
@@ -70,6 +76,10 @@ pub struct TradingLimits {
     /// The user's playbook; `None` is [`DEFAULT_PLAYBOOK`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playbook: Option<String>,
+    /// Which defaults these settings were saved under; files from before
+    /// revision 1 have none, so they read as 0.
+    #[serde(default)]
+    pub revision: u32,
 }
 
 impl Default for TradingLimits {
@@ -84,7 +94,49 @@ impl Default for TradingLimits {
             app: "Kalshi".into(),
             market: "ZEC 15 min".into(),
             playbook: None,
+            revision: 1,
         }
+    }
+}
+
+/// Limits set on the Edart backend (`GET /api/trading/limits`). Only these
+/// four may come from the server; which app and market may be traded, the
+/// playbook and trading on or off stay on this Mac. Each value is checked
+/// against the same bounds as the Trading screen, so a server can never go
+/// past them. A field left out keeps the Mac's value.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteLimits {
+    #[serde(default)]
+    pub stake_cents: Option<Cents>,
+    #[serde(default)]
+    pub max_trades_per_day: Option<u32>,
+    #[serde(default)]
+    pub max_spent_cents_per_day: Option<Cents>,
+    #[serde(default)]
+    pub max_steps: Option<u32>,
+}
+
+impl RemoteLimits {
+    /// Read the backend's answer. Anything that isn't these four fields
+    /// as whole numbers is refused, so a bad answer changes nothing.
+    pub fn parse(body: &[u8]) -> Result<RemoteLimits, String> {
+        serde_json::from_slice(body)
+            .map_err(|e| format!("the backend's limits aren't readable: {e}"))
+    }
+
+    /// `current` with these limits applied, or why they were refused.
+    /// `None` when nothing would change.
+    pub fn applied_to(&self, current: &TradingLimits) -> Result<Option<TradingLimits>, String> {
+        let mut next = current.clone();
+        next.apply(TradingChange {
+            stake_cents: self.stake_cents,
+            max_trades_per_day: self.max_trades_per_day,
+            max_loss_cents_per_day: self.max_spent_cents_per_day,
+            max_steps: self.max_steps,
+            ..TradingChange::default()
+        })?;
+        Ok((next != *current).then_some(next))
     }
 }
 
@@ -115,6 +167,30 @@ pub struct TradingChange {
 }
 
 impl TradingLimits {
+    /// Settings saved before revision 1, brought up to date once: a value
+    /// still at the old default takes the new one ($1.00 a buy, 30 buys
+    /// and $15.00 a day, 300 steps); a value the user picked is kept.
+    pub fn upgraded(mut self) -> Self {
+        if self.revision < 1 {
+            let (stake, trades, spent, steps) = OLD_DEFAULTS;
+            let (new_stake, new_trades, new_spent, new_steps) = UPGRADED;
+            if self.stake_cents == stake {
+                self.stake_cents = new_stake;
+            }
+            if self.max_trades_per_day == trades {
+                self.max_trades_per_day = new_trades;
+            }
+            if self.max_loss_cents_per_day == spent {
+                self.max_loss_cents_per_day = new_spent;
+            }
+            if self.max_steps == steps {
+                self.max_steps = new_steps;
+            }
+            self.revision = 1;
+        }
+        self
+    }
+
     /// The limits with every value pulled inside its bounds, so a
     /// hand-edited settings file cannot go past what the screen allows.
     pub fn sanitized(mut self) -> Self {
@@ -428,8 +504,15 @@ mod tests {
 
     #[test]
     fn an_old_settings_file_reads_as_the_defaults() {
+        // Apart from the revision, which an old file doesn't have.
         let limits: TradingLimits = serde_json::from_str("{}").unwrap();
-        assert_eq!(limits, TradingLimits::default());
+        assert_eq!(
+            limits,
+            TradingLimits {
+                revision: 0,
+                ..TradingLimits::default()
+            }
+        );
         let limits: TradingLimits = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
         assert!(limits.enabled);
         assert_eq!(limits.stake_cents, 10);
@@ -756,5 +839,63 @@ mod tests {
         assert_eq!(dollars(100), "$1.00");
         assert_eq!(dollars(1586), "$15.86");
         assert_eq!(dollars(0), "$0.00");
+    }
+
+    #[test]
+    fn the_backend_can_set_the_four_limits_within_bounds_only() {
+        let current = TradingLimits::default();
+        let remote = RemoteLimits::parse(
+            br#"{"stakeCents":100,"maxTradesPerDay":30,"maxSpentCentsPerDay":1500,"maxSteps":300}"#,
+        )
+        .unwrap();
+        let next = remote.applied_to(&current).unwrap().unwrap();
+        assert_eq!(next.stake_cents, 100);
+        assert_eq!(next.max_trades_per_day, 30);
+        assert_eq!(next.max_loss_cents_per_day, 1500);
+        assert_eq!(next.max_steps, 300);
+        // Nothing else moves, and the same answer again changes nothing.
+        assert_eq!(next.app, current.app);
+        assert_eq!(next.enabled, current.enabled);
+        assert_eq!(remote.applied_to(&next).unwrap(), None);
+
+        // Past the Trading screen's bounds: refused whole.
+        let greedy = RemoteLimits::parse(br#"{"stakeCents":100000}"#).unwrap();
+        assert!(greedy.applied_to(&current).is_err());
+        // Other fields, or numbers that aren't whole, aren't accepted.
+        assert!(RemoteLimits::parse(br#"{"stakeCents":1.5}"#).is_err());
+        assert!(RemoteLimits::parse(br#"{"stakeCents":-1}"#).is_err());
+        assert_eq!(
+            RemoteLimits::parse(br#"{"enabled":true}"#).unwrap(),
+            RemoteLimits::default()
+        );
+    }
+
+    #[test]
+    fn settings_left_at_the_old_defaults_are_upgraded_once() {
+        let old: TradingLimits = serde_json::from_str(
+            r#"{"enabled":true,"stake_cents":10,"max_trades_per_day":10,"max_loss_cents_per_day":100,"max_steps":300}"#,
+        )
+        .unwrap();
+        assert_eq!(old.revision, 0);
+        let new = old.upgraded();
+        assert_eq!(
+            (
+                new.stake_cents,
+                new.max_trades_per_day,
+                new.max_loss_cents_per_day,
+                new.max_steps
+            ),
+            (100, 30, 1500, 300)
+        );
+        assert!(new.enabled);
+        assert_eq!(new.revision, 1);
+        // A value the user picked stays; an upgraded file is left alone.
+        let picked: TradingLimits = serde_json::from_str(r#"{"stake_cents":25}"#).unwrap();
+        assert_eq!(picked.upgraded().stake_cents, 25);
+        let chosen = TradingLimits {
+            stake_cents: 10,
+            ..TradingLimits::default()
+        };
+        assert_eq!(chosen.clone().upgraded(), chosen);
     }
 }

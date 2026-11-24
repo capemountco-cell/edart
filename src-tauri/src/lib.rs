@@ -397,6 +397,8 @@ pub fn run() {
             // MCP connector, with screenshots from the screen mirror.
             mcp::set_screenshot_provider(MirrorScreenshots);
             mcp::start(app.handle());
+            // Trading limits set on the backend, checked every minute.
+            trading::follow_remote_limits(app.handle().clone());
             // USB touch control needs Xcode, which this user can't install,
             // so it is not started: the cable is used for the screen mirror
             // only, and taps go over Bluetooth. The code stays for later.
