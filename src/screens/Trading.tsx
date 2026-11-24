@@ -252,6 +252,11 @@ export function Trading({
           refused: typing on the order sheet, and deposits, withdrawals and
           transfers.
         </p>
+        <p className="fine">
+          Your Edart backend can also set Amount per buy, Most buys per day,
+          Most spent per day and Steps per run. Edart checks it every minute,
+          and its values replace these, always within the limits above.
+        </p>
         {otherApp && (
           <p className="notice-line" role="note">
             <AlertIcon size={18} />
