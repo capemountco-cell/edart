@@ -19,5 +19,6 @@ pub mod mcp;
 pub mod mirror;
 pub mod settings;
 pub mod status;
+pub mod tradeview;
 pub mod trading;
 pub mod usb;

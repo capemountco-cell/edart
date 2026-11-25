@@ -97,6 +97,72 @@ pub struct Placed {
     pub average_price: Option<String>,
 }
 
+impl Placed {
+    /// The average fill price in cents ("0.3000" is 30¢), if Kalshi gave one.
+    pub fn average_cents(&self) -> Option<f64> {
+        let dollars: f64 = self.average_price.as_deref()?.trim().parse().ok()?;
+        (dollars.is_finite() && dollars > 0.0).then_some(dollars * 100.0)
+    }
+}
+
+/// What the account holds in the market.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Position {
+    /// "up", "down" or "none".
+    pub side: String,
+    pub contracts: f64,
+    pub entry_cents: Option<f64>,
+}
+
+/// The day's buys so far, as the backend counts them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DayCount {
+    pub buys: f64,
+    pub spent_cents: f64,
+}
+
+/// The market and the account as the step saw them: what the trading
+/// screens draw. Every field may be missing; prices are cents.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TickState {
+    pub coin: Option<String>,
+    pub ticker: Option<String>,
+    /// When the market closes, ISO 8601.
+    pub close_time: Option<String>,
+    pub seconds_left: Option<f64>,
+    pub target: Option<f64>,
+    pub spot: Option<f64>,
+    pub up_ask: Option<f64>,
+    pub up_bid: Option<f64>,
+    pub down_ask: Option<f64>,
+    pub down_bid: Option<f64>,
+    /// The model's chance of Up, 0 to 1.
+    pub fair_up: Option<f64>,
+    pub sigma_per_min: Option<f64>,
+    /// "BUY UP…", "BUY DOWN…", "HOLD…", "SELL NOW…", "NO BUY…", "collecting…".
+    pub verdict: Option<String>,
+    pub buy_up_max: Option<f64>,
+    pub buy_down_max: Option<f64>,
+    pub sell_at: Option<f64>,
+    pub position: Option<Position>,
+    pub dust_ignored: bool,
+    pub balance_cents: Option<f64>,
+    pub day: Option<DayCount>,
+}
+
+/// A `state` that can't be read is no state, not a failed step: the
+/// trading goes on and only the screens have less to show.
+fn lenient_state<'de, D>(deserializer: D) -> Result<Option<TickState>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
 /// What the trading step answers.
 #[derive(Debug, Clone, PartialEq, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -115,6 +181,9 @@ pub struct TickResponse {
     pub approval_expired: bool,
     pub next_look_ms: Option<u64>,
     pub error: Option<String>,
+    /// Absent on errors and when no market is open.
+    #[serde(deserialize_with = "lenient_state")]
+    pub state: Option<TickState>,
 }
 
 impl TickResponse {
@@ -275,5 +344,42 @@ mod tests {
         )
         .unwrap();
         assert!(missed.describe().0.starts_with("Not filled"));
+    }
+
+    #[test]
+    fn the_state_is_read_and_a_bad_one_is_only_missing() {
+        let full: TickResponse = serde_json::from_str(
+            r#"{"line":"📊 x","state":{"coin":"ZEC","ticker":"KXZEC15M-A","closeTime":"2026-11-25T04:15:00Z","secondsLeft":402,"target":730.02,"spot":731.18,"upAsk":41,"upBid":39,"downAsk":61,"downBid":null,"fairUp":0.486,"sigmaPerMin":0.0007,"verdict":"BUY UP: ask 41¢ ≤ 44¢","buyUpMax":44,"buyDownMax":47,"sellAt":null,"position":{"side":"none","contracts":0,"entryCents":0},"dustIgnored":false,"balanceCents":1542,"day":{"buys":3,"spentCents":300}}}"#,
+        )
+        .unwrap();
+        let state = full.state.unwrap();
+        assert_eq!(state.ticker.as_deref(), Some("KXZEC15M-A"));
+        assert_eq!(state.up_ask, Some(41.0));
+        assert_eq!(state.down_bid, None);
+        assert_eq!(state.day.unwrap().buys, 3.0);
+
+        // Missing fields are fine; a state of the wrong shape is dropped.
+        let sparse: TickResponse =
+            serde_json::from_str(r#"{"state":{"ticker":"T","newField":[1]}}"#).unwrap();
+        assert_eq!(sparse.state.unwrap().spot, None);
+        let odd: TickResponse =
+            serde_json::from_str(r#"{"line":"📊 x","state":{"spot":"high"}}"#).unwrap();
+        assert_eq!(odd.state, None);
+        assert_eq!(odd.line.as_deref(), Some("📊 x"));
+        let none: TickResponse = serde_json::from_str(r#"{"state":null}"#).unwrap();
+        assert_eq!(none.state, None);
+    }
+
+    #[test]
+    fn the_average_price_is_dollars() {
+        let placed = |p: Option<&str>| Placed {
+            order_id: "o".into(),
+            filled: 1.0,
+            remaining: 0.0,
+            average_price: p.map(str::to_string),
+        };
+        assert_eq!(placed(Some("0.3000")).average_cents(), Some(30.0));
+        assert_eq!(placed(Some("")).average_cents(), None);
+        assert_eq!(placed(None).average_cents(), None);
     }
 }

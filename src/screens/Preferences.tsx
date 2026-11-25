@@ -97,9 +97,9 @@ export function Preferences({ app }: { app: Edart }) {
   return (
     <div className="page">
       <header className="page-head">
-        <span className="eyebrow">Preferences</span>
+        <span className="eyebrow">Settings</span>
         <h1>
-          Preferences<span className="dim">.</span>
+          Settings<span className="dim">.</span>
         </h1>
         <p className="lede">
           The agent thinks with an AI service. It needs your token to use it.

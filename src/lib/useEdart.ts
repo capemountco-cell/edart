@@ -10,6 +10,8 @@ import {
   DEMO_USB,
   demoAgent,
   demoParam,
+  demoTradeTick,
+  demoTradeView,
   demoTrading,
   isDemo,
 } from "./demo";
@@ -23,12 +25,15 @@ import {
   mirrorStatus,
   nativeAvailable,
   onAgentChanged,
+  onTradeViewChanged,
   onTradingChanged,
   perform,
   setTrading,
   startAgent,
+  startApiTrading,
   sayToAgent,
   stopAgent,
+  tradeView,
   tradingLedger,
   usbStatus,
   type AgentStatus,
@@ -38,6 +43,7 @@ import {
   type MirrorStatus,
   type Screen,
   type SettingsView,
+  type TradeSnapshot,
   type TradingChange,
   type TradingView,
   type UsbStatus,
@@ -80,6 +86,10 @@ export function useEdart() {
     demo ? demoTrading : null,
   );
   const [ledger, setLedger] = useState<LedgerEvent[]>(demo ? DEMO_LEDGER : []);
+  /** What the trading screens draw; null until first read. */
+  const [trade, setTrade] = useState<TradeSnapshot | null>(
+    demo ? demoTradeView : null,
+  );
   /** True once the first statuses have arrived (or never will). */
   const [loaded, setLoaded] = useState(demo || !nativeAvailable());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -132,16 +142,42 @@ export function useEdart() {
     }
   }, [demo]);
 
+  const refreshTrade = useCallback(async () => {
+    if (demo || !nativeAvailable()) return;
+    try {
+      setTrade(await tradeView());
+    } catch {
+      // The next change tries again.
+    }
+  }, [demo]);
+
+  // `?demo&tick`: the sample market keeps moving.
+  useEffect(() => {
+    if (!demo || demoParam("tick") === null) return;
+    let n = 0;
+    const timer = window.setInterval(() => {
+      n += 1;
+      setTrade((view) => (view?.running ? demoTradeTick(view, n) : view));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [demo]);
+
   useEffect(() => {
     void refresh();
     void refreshAgent();
     void refreshSettings();
     void refreshTrading();
+    void refreshTrade();
+    let beats = 0;
     const timer = window.setInterval(() => {
       void refresh();
       void refreshAgent();
       // The confirmation's countdown and the day's count move on their own.
       void refreshTrading();
+      // The trade view announces its own changes; this only catches one
+      // that was missed.
+      beats += 1;
+      if (beats % 5 === 0) void refreshTrade();
     }, 1000);
     let stopListening = () => {};
     let gone = false;
@@ -154,13 +190,19 @@ export function useEdart() {
       if (gone) stop();
       else stopTrading = stop;
     });
+    let stopTrade = () => {};
+    void onTradeViewChanged(() => void refreshTrade()).then((stop) => {
+      if (gone) stop();
+      else stopTrade = stop;
+    });
     return () => {
       gone = true;
       window.clearInterval(timer);
       stopListening();
       stopTrading();
+      stopTrade();
     };
-  }, [refresh, refreshAgent, refreshSettings, refreshTrading]);
+  }, [refresh, refreshAgent, refreshSettings, refreshTrading, refreshTrade]);
 
   const bluetoothConnected = bluetooth?.phase === "connected";
   const usbReady = usb?.phase === "ready";
@@ -179,7 +221,7 @@ export function useEdart() {
   const agentBlocker: AgentBlocker | null = !settings?.tokenSet
     ? {
         text: "Add your AI token to use the agent.",
-        fix: { label: "Open Preferences", route: "preferences" },
+        fix: { label: "Open Settings", route: "preferences" },
       }
     : !controlReady
       ? {
@@ -251,13 +293,32 @@ export function useEdart() {
     [demo, refreshAgent, agent.running],
   );
 
+  /** Start an API trading run. Rejects with a sentence when it can't. */
+  const startApi = useCallback(async () => {
+    if (!demo) {
+      await startApiTrading();
+      await Promise.all([refreshAgent(), refreshTrade()]);
+      return;
+    }
+    setTrade({ ...demoTradeView(), running: true });
+  }, [demo, refreshAgent, refreshTrade]);
+
   const stop = useCallback(async () => {
     if (!demo) {
       await stopAgent();
-      await refreshAgent();
+      await Promise.all([refreshAgent(), refreshTrade()]);
       return;
     }
     stopDemo();
+    setTrade((view) =>
+      view
+        ? {
+            ...view,
+            running: false,
+            signal: { ...view.signal, kind: "idle", side: null, note: "" },
+          }
+        : view,
+    );
     setAgent((a) => ({
       ...a,
       running: false,
@@ -266,7 +327,7 @@ export function useEdart() {
         { kind: "finished", success: false, text: "Stopped." },
       ],
     }));
-  }, [demo, refreshAgent]);
+  }, [demo, refreshAgent, refreshTrade]);
 
   const newChat = useCallback(async () => {
     if (!demo) {
@@ -333,6 +394,8 @@ export function useEdart() {
     setSettings,
     trading,
     ledger,
+    trade,
+    startApi,
     changeTrading,
     answerBuy,
     startTradingRun,

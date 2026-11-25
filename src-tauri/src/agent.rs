@@ -23,7 +23,7 @@ use edart_core::settings::Settings;
 use tauri::{AppHandle, Emitter};
 
 use crate::trading::{self, Source};
-use crate::{http, mirror, ocr};
+use crate::{clock, http, mirror, ocr, tradeview};
 
 /// The UI listens for this and reads [`status`] again.
 pub const CHANGED_EVENT: &str = "agent-changed";
@@ -166,7 +166,7 @@ fn keep_trading(app: &AppHandle) {
 /// sells go through at once. Runs until Stop.
 pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
     if settings.token.is_none() {
-        return Err("Add your Edart token in Preferences first.".into());
+        return Err("Add your Edart token in Settings first.".into());
     }
     {
         let mut guard = STATUS.lock().unwrap_or_else(|e| e.into_inner());
@@ -185,22 +185,31 @@ pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
         });
     }
     let _ = app.emit(CHANGED_EVENT, ());
+    tradeview::update(&app, |v| v.started(clock::now()));
     let worker = app.clone();
-    std::thread::Builder::new()
+    let finish = |app: &AppHandle, text: String| {
+        tradeview::update(app, |v| v.stopped(clock::now()));
+        update(app, |s| {
+            s.running = false;
+            s.stopping = false;
+            s.push(Entry::Finished {
+                success: false,
+                text,
+            });
+        });
+    };
+    let spawned = std::thread::Builder::new()
         .name("edart-api-trading".into())
         .spawn(move || {
             api_work(&worker);
-            update(&worker, |s| {
-                s.running = false;
-                s.stopping = false;
-                s.push(Entry::Finished {
-                    success: false,
-                    text: "API trading run stopped.".into(),
-                });
-            });
-        })
-        .map(|_| ())
-        .map_err(|e| format!("Couldn’t start the API trading run: {e}"))
+            finish(&worker, "API trading run stopped.".into());
+        });
+    if let Err(e) = spawned {
+        let why = format!("Couldn’t start the API trading run: {e}");
+        finish(&app, why.clone());
+        return Err(why);
+    }
+    Ok(())
 }
 
 fn api_tick(
@@ -235,25 +244,31 @@ fn api_tick(
     Ok(parsed)
 }
 
+/// One answer of the trading step, in the agent chat and on the trading
+/// screens. `approved`: it was asked to place the order proposed before.
+fn api_seen(app: &AppHandle, n: u32, response: &apirun::TickResponse, approved: bool) {
+    let (action, thought) = response.describe();
+    update(app, |s| {
+        s.step = n;
+        s.push(Entry::Step { n, thought, action });
+    });
+    tradeview::update(app, |v| v.tick(clock::now(), response, approved));
+}
+
+/// A step that failed, in both places.
+fn api_problem(app: &AppHandle, text: String) {
+    tradeview::update(app, |v| v.problem(&text));
+    update(app, |s| s.push(Entry::Problem { text }));
+}
+
 fn api_work(app: &AppHandle) {
     let mut approved: u32 = 0;
     let mut n: u32 = 0;
-    let push_step = |app: &AppHandle, n: u32, r: &apirun::TickResponse| {
-        let (action, thought) = r.describe();
-        update(app, |s| {
-            s.step = n;
-            s.push(Entry::Step { n, thought, action });
-        });
-    };
     while !STOP.load(Ordering::SeqCst) {
         let Ok(settings) =
             crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))
         else {
-            update(app, |s| {
-                s.push(Entry::Problem {
-                    text: "Couldn’t read the settings. Trying again.".into(),
-                })
-            });
+            api_problem(app, "Couldn’t read the settings. Trying again.".into());
             pause(apirun::RETRY_MS);
             continue;
         };
@@ -265,24 +280,20 @@ fn api_work(app: &AppHandle) {
         } else {
             apirun::Mode::Trade
         };
-        let request = apirun::request(&limits, crate::clock::now(), mode, None);
+        let request = apirun::request(&limits, clock::now(), mode, None);
         let response = match api_tick(&settings, &request) {
             Ok(r) => r,
             Err(why) => {
                 if STOP.load(Ordering::SeqCst) {
                     break;
                 }
-                update(app, |s| {
-                    s.push(Entry::Problem {
-                        text: format!("API trading: {why}. Trying again."),
-                    })
-                });
+                api_problem(app, format!("API trading: {why}. Trying again."));
                 pause(apirun::RETRY_MS);
                 continue;
             }
         };
         n += 1;
-        push_step(app, n, &response);
+        api_seen(app, n, &response, false);
         let mut wait = response.wait_ms();
 
         // A proposed order (watch mode): sells go through at once, buys
@@ -298,36 +309,58 @@ fn api_work(app: &AppHandle) {
                     stake_cents: order.cost_cents(),
                     market: "ZEC 15 min (Kalshi API)".into(),
                 };
-                let yes = matches!(
-                    trading::ask_user(app, &buy, &order.text, true),
-                    guard::Confirmation::Approved
-                );
-                if yes {
-                    approved += 1;
+                tradeview::update(app, |v| v.waiting(clock::now()));
+                let answer = trading::ask_user(app, &buy, &order.text, true);
+                let skipped = match answer {
+                    guard::Confirmation::Approved => None,
+                    guard::Confirmation::Declined => Some("You said no; not placed."),
+                    guard::Confirmation::TimedOut => Some("No answer in time; not placed."),
+                    guard::Confirmation::Stopped => {
+                        Some("The run was stopped before you answered; not placed.")
+                    }
+                };
+                match skipped {
+                    None => approved += 1,
+                    Some(why) => tradeview::update(app, |v| v.skipped(clock::now(), why)),
                 }
-                yes
+                skipped.is_none()
             } else {
                 true
             };
             if go && !STOP.load(Ordering::SeqCst) {
                 let request = apirun::request(
                     &limits,
-                    crate::clock::now(),
+                    clock::now(),
                     apirun::Mode::Watch,
                     Some(order.approve()),
                 );
                 match api_tick(&settings, &request) {
                     Ok(r) => {
                         n += 1;
-                        push_step(app, n, &r);
+                        api_seen(app, n, &r, true);
                         wait = r.wait_ms();
                     }
-                    Err(why) => update(app, |s| {
-                        s.push(Entry::Problem {
-                            text: format!("API trading: {why}."),
-                        })
-                    }),
+                    Err(why) => {
+                        tradeview::update(app, |v| {
+                            v.failed(
+                                clock::now(),
+                                &format!(
+                                    "The trading step didn’t answer ({why}), so Edart can’t tell \
+                                     whether Kalshi took the order. Check your Kalshi account."
+                                ),
+                            )
+                        });
+                        update(app, |s| {
+                            s.push(Entry::Problem {
+                                text: format!("API trading: {why}."),
+                            })
+                        });
+                    }
                 }
+            } else if go {
+                tradeview::update(app, |v| {
+                    v.skipped(clock::now(), "The run was stopped; not placed.")
+                });
             }
         }
         pause(wait);

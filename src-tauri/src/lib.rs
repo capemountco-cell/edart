@@ -29,6 +29,7 @@ mod http;
 
 mod agent;
 mod clock;
+mod tradeview;
 mod trading;
 
 // Reading the screen's text, for the trading rails.
@@ -465,6 +466,8 @@ pub fn run() {
             trading::trading_set,
             trading::trading_ledger,
             trading::trading_confirm,
+            // The trading screens.
+            tradeview::trade_view,
             // MCP connector.
             mcp::mcp_status,
             mcp::mcp_set_enabled
