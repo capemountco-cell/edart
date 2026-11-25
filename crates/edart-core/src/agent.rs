@@ -456,7 +456,21 @@ pub enum Outcome {
     Failed(String),
 }
 
+/// How a run stopped by the trading rails is summed up; such a run is not
+/// started again by itself.
+const RAILS_STOP: &str = "Stopped by the trading rails";
+
 impl Outcome {
+    /// Whether a trading session goes on with a new run after this one.
+    /// Only the user's Stop, or the trading rails, end it.
+    pub fn continues_trading(&self) -> bool {
+        match self {
+            Outcome::Stopped => false,
+            Outcome::Failed(why) => !why.starts_with(RAILS_STOP),
+            Outcome::Done { .. } | Outcome::OutOfSteps(_) => true,
+        }
+    }
+
     pub fn success(&self) -> bool {
         matches!(self, Outcome::Done { success: true, .. })
     }
@@ -741,7 +755,7 @@ impl Run {
     /// The trading rails refused an action. That ends the run: the agent
     /// is not given a second try at something it was told not to do.
     pub fn refused(&self, reason: &str) -> Outcome {
-        Outcome::Failed(format!("Stopped by the trading rails: {reason}."))
+        Outcome::Failed(format!("{RAILS_STOP}: {reason}."))
     }
 
     /// The action was carried out, or could not be. Tells the model, and
@@ -1561,5 +1575,19 @@ mod tests {
             },
         ];
         assert_eq!(exchanges(&entries).len(), 1);
+    }
+
+    #[test]
+    fn a_trading_session_goes_on_until_stop_or_the_rails() {
+        assert!(Outcome::OutOfSteps(300).continues_trading());
+        assert!(Outcome::Failed("The AI service kept failing".into()).continues_trading());
+        assert!(Outcome::Done {
+            success: true,
+            summary: String::new()
+        }
+        .continues_trading());
+        assert!(!Outcome::Stopped.continues_trading());
+        let run = Run::new("go", Limits::default()).unwrap();
+        assert!(!run.refused("Left Kalshi").continues_trading());
     }
 }
