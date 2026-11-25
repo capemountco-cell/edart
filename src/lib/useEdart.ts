@@ -27,6 +27,7 @@ import {
   perform,
   setTrading,
   startAgent,
+  sayToAgent,
   stopAgent,
   tradingLedger,
   usbStatus,
@@ -218,7 +219,10 @@ export function useEdart() {
   const ask = useCallback(
     async (goal: string) => {
       if (!demo) {
-        await startAgent(goal);
+        // While a run is going, a message is said to it: it answers, then
+        // carries on. Otherwise the message starts a new run.
+        if (agent.running) await sayToAgent(goal);
+        else await startAgent(goal);
         await refreshAgent();
         return;
       }
@@ -244,7 +248,7 @@ export function useEdart() {
         }));
       }, 900);
     },
-    [demo, refreshAgent],
+    [demo, refreshAgent, agent.running],
   );
 
   const stop = useCallback(async () => {

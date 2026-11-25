@@ -824,6 +824,71 @@ textarea::placeholder {
   font-size: 13px;
 }
 
+/* A trade signal from the pricing model: yellow, sides in green and red,
+   large enough to read at a glance before acting on it. */
+.step-text .signal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.12);
+  color: #fef08a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.step-text .signal span {
+  color: inherit;
+  font-size: inherit;
+}
+
+.step-text .signal-tag {
+  font-size: 11px !important;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #facc15 !important;
+}
+
+.step-text .side {
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.step-text .side.up {
+  color: #052e1c;
+  background: #34d399;
+}
+
+.step-text .side.down {
+  color: #fff;
+  background: #ef4444;
+}
+
+.step-text .quant .side {
+  padding: 0 4px;
+}
+
+/* An answer to something the user asked during the run. */
+.step-text .answer {
+  margin: 4px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-1, #fff);
+  font-size: 14px;
+}
+
+/* What the user said while the agent worked. */
+.say.goal.note {
+  margin-top: 8px;
+}
+
 .say.problem {
   display: flex;
   gap: 10px;

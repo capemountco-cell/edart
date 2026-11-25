@@ -154,9 +154,43 @@ export const DEMO_AGENT_DONE: AgentStatus = {
   ],
 };
 
+/** A trading run with signals, an answer and a note (`?demo&chat=trade`). */
+export const DEMO_AGENT_TRADING: AgentStatus = {
+  running: true,
+  stopping: false,
+  step: 14,
+  maxSteps: 300,
+  entries: [
+    { kind: "goal", text: "Trading run: follow the playbook" },
+    {
+      kind: "step",
+      n: 12,
+      thought:
+        "Up 31%, Down 71%, 8:14 left; holding nothing.\n📊 ZEC 736.21 / target 735.08 · 494s · Up 31¢ Down 71¢ · fair Up 42.6% · buy Up ≤ 34¢ · → BUY UP: ask 31¢ ≤ 34¢ (fair 42.6%) · next look 0.5s",
+      action: "Wait 0.5s",
+    },
+    {
+      kind: "step",
+      n: 13,
+      thought:
+        "🟡 TRADE: BUY 🟢 UP $1.00 now. Pay at most 34¢ (now 31¢, fair 42.6%, expected +29% after fees).\nUp still 31¢ with the edge in place.\n📊 ZEC 736.24 / target 735.08 · 489s · Up 31¢ Down 71¢ · bal $15.23 · start $15.23 · run +$0.00",
+      action: "Wait 0.5s",
+    },
+    { kind: "note", text: "Was that Up or Down?" },
+    {
+      kind: "step",
+      n: 14,
+      thought:
+        "💬 Up: buy the 🟢 UP side, at 34¢ or less.\n📊 ZEC 736.30 / target 735.08 · 484s · Up 32¢ Down 70¢ · bal $15.23 · start $15.23 · run +$0.00",
+      action: "Wait 1.0s",
+    },
+  ],
+};
+
 export function demoAgent(): AgentStatus {
   const chat = demoParam("chat");
   if (chat === "run") return DEMO_AGENT_RUNNING;
+  if (chat === "trade") return DEMO_AGENT_TRADING;
   if (chat === "done") return DEMO_AGENT_DONE;
   return DEMO_AGENT_IDLE;
 }
