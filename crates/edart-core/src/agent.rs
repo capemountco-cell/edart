@@ -466,7 +466,11 @@ impl Outcome {
     pub fn continues_trading(&self) -> bool {
         match self {
             Outcome::Stopped => false,
-            Outcome::Failed(why) => !why.starts_with(RAILS_STOP),
+            // A rails stop ends the session, unless it was only that the
+            // screen couldn't be read (the mirror dropped): that passes.
+            Outcome::Failed(why) => {
+                !why.starts_with(RAILS_STOP) || why.contains(crate::guard::SCREEN_UNREADABLE)
+            }
             Outcome::Done { .. } | Outcome::OutOfSteps(_) => true,
         }
     }
@@ -1589,5 +1593,10 @@ mod tests {
         assert!(!Outcome::Stopped.continues_trading());
         let run = Run::new("go", Limits::default()).unwrap();
         assert!(!run.refused("Left Kalshi").continues_trading());
+        let blind = format!(
+            "{} to check this action (the iPhone’s screen isn’t showing in Edart)",
+            crate::guard::SCREEN_UNREADABLE
+        );
+        assert!(run.refused(&blind).continues_trading());
     }
 }

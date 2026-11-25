@@ -21,6 +21,11 @@
 
 use serde::{Deserialize, Serialize};
 
+/// How a gesture refused because the screen couldn't be read begins. Such a
+/// refusal is passing (the mirror dropped, say), so it doesn't end a
+/// trading session.
+pub const SCREEN_UNREADABLE: &str = "Edart can’t read the iPhone’s screen";
+
 use crate::gesture::{Gesture, Screen};
 use crate::ledger::{Counters, EventKind, Ledger, LedgerEvent, Now, Side};
 use crate::trading::{dollars, Cents, TradingLimits};
@@ -810,9 +815,7 @@ pub fn decide(
         Ok(frame) => frame,
         Err(why) => {
             return Decision::Block {
-                reason: format!(
-                    "Edart can’t read the iPhone’s screen to check this action ({why})"
-                ),
+                reason: format!("{SCREEN_UNREADABLE} to check this action ({why})"),
                 retry: true,
             }
         }
