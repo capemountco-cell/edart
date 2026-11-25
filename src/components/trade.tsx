@@ -134,7 +134,7 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
       return {
         tag: "NOT RUNNING",
         head: "Edart is not trading",
-        sub: "Press Start API trading. Edart asks you before each of its first three buys.",
+        sub: "Edart starts trading by itself when it opens, and again after the Mac wakes. You pressed Stop, or no token is saved yet: press Start API trading to go on.",
         figure: figure("Signal", null),
       };
     case "buy":

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { CheckIcon } from "../components/icons";
+import { KeepAwake } from "../components/KeepAwake";
 import { Switch } from "../components/Switch";
 import {
   setSettings,
@@ -105,6 +106,8 @@ export function Preferences({ app }: { app: Edart }) {
           The agent thinks with an AI service. It needs your token to use it.
         </p>
       </header>
+
+      <KeepAwake demo={app.demo} />
 
       <section className="group" aria-labelledby="ai-title">
         <h2 id="ai-title" className="eyebrow">

@@ -28,9 +28,11 @@ mod http;
 mod http;
 
 mod agent;
+mod awake;
 mod clock;
 mod tradeview;
 mod trading;
+mod tray;
 
 // Reading the screen's text, for the trading rails.
 #[cfg(target_os = "macos")]
@@ -335,8 +337,7 @@ fn agent_start(app: AppHandle, goal: String) -> Result<(), String> {
 /// Start an API trading run (Kalshi's API; no iPhone needed).
 #[tauri::command]
 fn api_trade_start(app: AppHandle) -> Result<(), String> {
-    let current = settings::load(&settings_path(&app)?)?;
-    agent::start_api(app, current)
+    agent::user_start(&app)
 }
 
 /// Say something to the agent while it works.
@@ -347,7 +348,7 @@ fn agent_say(app: AppHandle, text: String) -> Result<(), String> {
 
 #[tauri::command]
 fn agent_stop(app: AppHandle) {
-    agent::stop(&app);
+    agent::user_stop(&app);
 }
 
 /// Forget the conversation (the "new chat" button).
@@ -437,7 +438,25 @@ pub fn run() {
             if mirror::already_allowed() {
                 mirror::start();
             }
+            // The menu bar item: today's profit, keep awake, trading.
+            if let Err(e) = tray::create(app.handle()) {
+                eprintln!("edart: couldn’t add the menu bar item: {e}");
+            }
+            // Keep the Mac awake as last chosen (it may ask about an
+            // unclean quit first), off the main thread.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || awake::launch(&handle));
+            // Trade without anyone pressing Start.
+            agent::auto_trade(app.handle().clone());
             Ok(())
+        })
+        // Closing the window keeps Edart (and trading) running in the
+        // menu bar; Quit Edart ends it.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             bt_status,
@@ -471,10 +490,23 @@ pub fn run() {
             // The trading screens.
             tradeview::trade_view,
             tradeview::price_feed_want,
+            // Keep the Mac awake.
+            awake::awake_get,
+            awake::awake_set,
+            awake::awake_login,
             // MCP connector.
             mcp::mcp_status,
             mcp::mcp_set_enabled
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to start the application");
+        .build(tauri::generate_context!())
+        .expect("failed to start the application")
+        .run(|app, event| match event {
+            // Quitting from the app menu (⌘Q) or the Dock: restore sleep
+            // and mark the session closed. Quit Edart in the menu bar does
+            // this itself before exiting.
+            tauri::RunEvent::ExitRequested { .. } => awake::quit(app),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => tray::show_window(app),
+            _ => {}
+        });
 }

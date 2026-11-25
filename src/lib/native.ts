@@ -239,6 +239,23 @@ export const startApiTrading = () => call<void>("api_trade_start");
 /** Say something to the running agent; it answers, then carries on. */
 export const sayToAgent = (text: string) => call<void>("agent_say", { text });
 export const stopAgent = () => call<void>("agent_stop");
+
+/** Mirrors `edart_core::awake::AwakeMode`. */
+export type AwakeMode = "off" | "system" | "systemDisplay" | "lidClosed";
+
+/** Mirrors `awake::AwakeView` in the shell. */
+export interface AwakeView {
+  mode: AwakeMode;
+  status: string;
+  startAtLogin: boolean;
+}
+
+export const getAwake = () => call<AwakeView>("awake_get");
+/** Switching to or from "lidClosed" asks for the Mac's password. */
+export const setAwake = (mode: AwakeMode) =>
+  call<AwakeView>("awake_set", { mode });
+export const setStartAtLogin = (on: boolean) =>
+  call<AwakeView>("awake_login", { on });
 /** Forget the conversation. */
 export const clearAgent = () => call<void>("agent_clear");
 /**
