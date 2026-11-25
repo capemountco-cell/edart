@@ -164,7 +164,7 @@ export function Control({
             type="button"
             className="rails"
             title="Open the trading rules"
-            onClick={() => go("trading")}
+            onClick={() => go("rails")}
           >
             <span className="pill pill-ok">
               <span className="pill-dot" aria-hidden="true" />

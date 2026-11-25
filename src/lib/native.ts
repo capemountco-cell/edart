@@ -347,3 +347,146 @@ export async function onTradingChanged(
   if (!nativeAvailable()) return () => {};
   return listen("trading-changed", () => handler());
 }
+
+/** Which side of an up/down market. Mirrors `edart_core::ledger::Side`. */
+export type Side = "up" | "down";
+
+/** Mirrors `edart_core::apirun::TickState`: the market at the last step. */
+export interface MarketState {
+  coin: string | null;
+  ticker: string | null;
+  /** When the market closes, ISO 8601. */
+  closeTime: string | null;
+  secondsLeft: number | null;
+  target: number | null;
+  spot: number | null;
+  /** Prices are cents. */
+  upAsk: number | null;
+  upBid: number | null;
+  downAsk: number | null;
+  downBid: number | null;
+  /** The model's chance of Up, 0 to 1. */
+  fairUp: number | null;
+  /** Volatility as a fraction of the price per √minute. */
+  sigmaPerMin: number | null;
+  verdict: string | null;
+  buyUpMax: number | null;
+  buyDownMax: number | null;
+  sellAt: number | null;
+  position: {
+    side: string;
+    contracts: number;
+    entryCents: number | null;
+  } | null;
+  dustIgnored: boolean;
+  balanceCents: number | null;
+  day: { buys: number; spentCents: number } | null;
+}
+
+/** Mirrors `edart_core::tradeview::EventKind`. */
+export type TradeEventKind =
+  | "signal"
+  | "waiting"
+  | "bought"
+  | "sold"
+  | "notFilled"
+  | "skipped"
+  | "failed";
+
+/** Mirrors `edart_core::tradeview::EventView`: one line of the trade log. */
+export interface TradeEvent {
+  /** Goes up with every line; a line keeps its id when its word changes. */
+  id: number;
+  /** Seconds since 1970. */
+  time: number;
+  ticker: string;
+  kind: TradeEventKind;
+  /** The word for `kind`: "BOUGHT" and "SOLD" only for filled orders. */
+  label: string;
+  buy: boolean;
+  side: Side;
+  /** Filled contracts for bought and sold; otherwise the proposed count. */
+  contracts: number;
+  /** The average fill price for bought and sold; otherwise proposed. */
+  priceCents: number;
+  /** Contracts times price. */
+  valueCents: number;
+  /** Sold only, when the log has the buys. */
+  entryCents?: number;
+  /** Sold only: proceeds minus cost, before fees. */
+  resultCents?: number;
+  heldSecs?: number;
+  note: string;
+  /** The coin's price at the time. */
+  spot?: number;
+}
+
+/** Mirrors `edart_core::tradeview::Point`. */
+export interface TradePoint {
+  t: number;
+  spot: number | null;
+  target: number | null;
+  upAsk: number | null;
+  downAsk: number | null;
+  fairUp: number | null;
+  secondsLeft: number | null;
+}
+
+/** Mirrors `edart_core::tradeview::CurrentSignal`. */
+export interface CurrentSignal {
+  kind: "idle" | "watching" | "buy" | "waitingOk" | "sell" | "holding";
+  side: Side | null;
+  contracts: number | null;
+  priceCents: number | null;
+  /** The model's reason, in its words. */
+  note: string;
+  /** When the slot last changed what it says, seconds since 1970. */
+  since: number;
+}
+
+/** Mirrors `edart_core::tradeview::Summary`. */
+export interface TradeSummary {
+  /** Before fees; positions left to the close aren't in it. */
+  realizedCents: number;
+  closed: number;
+  won: number;
+  lost: number;
+  /** Sells whose buy isn't in the log. */
+  unknown: number;
+  avgHoldSecs: number | null;
+  bought: number;
+}
+
+/** Mirrors `edart_core::tradeview::Snapshot`. */
+export interface TradeSnapshot {
+  /** An API trading run is going. */
+  running: boolean;
+  /** Why the last step failed, until one works again. */
+  problem: string | null;
+  day: string;
+  market: MarketState | null;
+  /** The market the points belong to. */
+  ticker: string | null;
+  updated: number | null;
+  /** Oldest first, the current market only. */
+  points: TradePoint[];
+  signal: CurrentSignal;
+  /** Newest first. */
+  log: TradeEvent[];
+  /** Oldest first. */
+  balances: { t: number; cents: number }[];
+  summary: TradeSummary;
+}
+
+/** What the trading screens (Live, Signals, Performance) draw. */
+export const tradeView = () => call<TradeSnapshot>("trade_view");
+/**
+ * Call `handler` whenever the trade view changes (about once a second
+ * during an API trading run). Returns a function that stops listening.
+ */
+export async function onTradeViewChanged(
+  handler: () => void,
+): Promise<() => void> {
+  if (!nativeAvailable()) return () => {};
+  return listen("trade-view-changed", () => handler());
+}

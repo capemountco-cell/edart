@@ -278,9 +278,7 @@ impl StepFailure {
     /// The line shown to the user.
     pub fn message(&self) -> String {
         match self {
-            StepFailure::Unauthorized => {
-                "The AI token was refused. Check it in Preferences.".into()
-            }
+            StepFailure::Unauthorized => "The AI token was refused. Check it in Settings.".into(),
             StepFailure::Rejected(why) => format!("The AI service refused the request: {why}"),
             StepFailure::Upstream(why) => format!("The AI service had a problem: {why}"),
             StepFailure::Network(why) => format!("Couldn’t reach the AI service: {why}"),
@@ -672,7 +670,7 @@ impl Run {
             return Ok(());
         }
         Err(format!(
-            "typing “{}” was refused: the agent may only type text the user wrote in the request or the instructions (the user can allow free typing in Preferences). Do not type; choose another action, or finish and say what needs typing",
+            "typing “{}” was refused: the agent may only type text the user wrote in the request or the instructions (the user can allow free typing in Settings). Do not type; choose another action, or finish and say what needs typing",
             shorten(text.trim(), 60)
         ))
     }
@@ -845,7 +843,7 @@ pub fn ready_to_start(
         return Err("The agent is already working. Stop it first.".into());
     }
     if !token_set {
-        return Err("Add your AI token in Preferences first.".into());
+        return Err("Add your AI token in Settings first.".into());
     }
     if !control_ready {
         return Err(

@@ -7,6 +7,12 @@
  * mirror; `&sheet=agent` opens the agent sheet in a narrow window;
  * `&screen=trading` shows the Trading screen, `&trading=off` with the
  * rails off, and `&confirm=buy` with a buy waiting for approval.
+ *
+ * `&screen=live` (the default), `signals` and `performance` show the
+ * trading screens with a sample run; `&signal=buy`, `wait`, `sell`,
+ * `watch` or `idle` picks what the signal slot says (holding otherwise);
+ * `&tick` keeps the sample market moving, with a new log line every few
+ * seconds.
  */
 import type {
   AgentStatus,
@@ -14,6 +20,11 @@ import type {
   LedgerEvent,
   MirrorStatus,
   SettingsView,
+  Side,
+  TradeEvent,
+  TradeEventKind,
+  TradePoint,
+  TradeSnapshot,
   TradingView,
   UsbStatus,
 } from "./native";
@@ -199,7 +210,7 @@ export function demoAgent(): AgentStatus {
 const DEMO_PLAYBOOK = `You are trading on this iPhone in the Kalshi app only. Edart enforces hard limits and stops you if you break one, so follow them exactly:
 - Use only the Kalshi app. Never open another app, a link, a notification or Settings.
 - Trade only the "ZEC 15 min" up/down market.
-- Every buy is exactly $0.10. On the order sheet tap the keypad keys 0 . 1 0, check that the amount reads $0.10, and only then slide "Slide to buy".
+- Every buy is exactly $1.00. On the order sheet tap the keypad keys 1 . 0 0, check that the amount reads $1.00, and only then slide "Slide to buy".
 How to trade:
 1. Open the ZEC 15 min market and read the target price, the current price, the time left and the Up and Down prices.
 2. Consider buying a side only when its price is under 30% and the chart and recent momentum suggest it is likely to rise. If that is not clearly the case, wait.
@@ -208,19 +219,19 @@ How to trade:
 
 const DEMO_TRADING_ON: TradingView = {
   enabled: true,
-  stakeCents: 10,
-  maxTradesPerDay: 10,
-  maxLossCentsPerDay: 100,
+  stakeCents: 100,
+  maxTradesPerDay: 30,
+  maxLossCentsPerDay: 1500,
   confirmEachBuy: false,
   maxSteps: 120,
   app: "Kalshi",
   market: "ZEC 15 min",
-  worstCaseCents: 100,
-  summary: "Kalshi only · $0.10 · 3/10 buys · $0.30/$1.00",
+  worstCaseCents: 1500,
+  summary: "Kalshi only · $1.00 · 3/30 buys · $3.00/$15.00",
   playbook: DEMO_PLAYBOOK,
   playbookIsDefault: true,
-  today: { day: "2026-11-19", trades: 3, spentCents: 30 },
-  tradesLeft: 7,
+  today: { day: "2026-11-19", trades: 3, spentCents: 300 },
+  tradesLeft: 27,
   ledgerError: null,
   pending: null,
 };
@@ -231,8 +242,19 @@ export function demoTrading(): TradingView {
       ...DEMO_TRADING_ON,
       enabled: false,
       today: { day: "2026-11-19", trades: 0, spentCents: 0 },
-      tradesLeft: 10,
-      summary: "Kalshi only · $0.10 · 0/10 buys · $0.00/$1.00",
+      tradesLeft: 30,
+      summary: "Kalshi only · $1.00 · 0/30 buys · $0.00/$15.00",
+    };
+  }
+  // The sample run's buy, waiting for its yes (`&signal=wait`).
+  if (demoParam("signal") === "wait") {
+    return {
+      ...DEMO_TRADING_ON,
+      pending: {
+        summary: "BUY 🟢 UP 2.04 contracts at 49¢ ($1.00)",
+        buy: { side: "up", stakeCents: 100, market: "ZEC 15 min (Kalshi API)" },
+        secondsLeft: 52,
+      },
     };
   }
   if (demoParam("confirm") === "buy") {
@@ -240,8 +262,8 @@ export function demoTrading(): TradingView {
       ...DEMO_TRADING_ON,
       confirmEachBuy: true,
       pending: {
-        summary: "Up, $0.10, ZEC 15 min",
-        buy: { side: "up", stakeCents: 10, market: "ZEC 15 min" },
+        summary: "Up, $1.00, ZEC 15 min",
+        buy: { side: "up", stakeCents: 100, market: "ZEC 15 min" },
         secondsLeft: 48,
       },
     };
@@ -261,14 +283,14 @@ export const DEMO_LEDGER: LedgerEvent[] =
           day: "2026-11-19",
           kind: "blocked",
           stakeCents: 0,
-          reason: "The order amount is $1.00, and a buy must be exactly $0.10",
+          reason: "The order amount is $10.00, and a buy must be exactly $1.00",
         },
         {
           time: DEMO_NOW - 9 * 60,
           day: "2026-11-19",
           kind: "buy",
           side: "down",
-          stakeCents: 10,
+          stakeCents: 100,
           market: "ZEC 15 min",
         },
         {
@@ -283,7 +305,7 @@ export const DEMO_LEDGER: LedgerEvent[] =
           day: "2026-11-19",
           kind: "buy",
           side: "up",
-          stakeCents: 10,
+          stakeCents: 100,
           market: "ZEC 15 min",
         },
         {
@@ -299,7 +321,413 @@ export const DEMO_LEDGER: LedgerEvent[] =
           day: "2026-11-19",
           kind: "buy",
           side: "up",
-          stakeCents: 10,
+          stakeCents: 100,
           market: "ZEC 15 min",
         },
       ];
+
+/* ---- The trading screens' sample run ---------------------------------- */
+
+/** The sample market closes at 23:15 UTC; "now" is 6:42 before that. */
+const DEMO_CLOSE = Date.UTC(2026, 10, 25, 23, 15) / 1000;
+const DEMO_TRADE_NOW = DEMO_CLOSE - 402;
+const DEMO_TICKER = "KXZEC15M-26NOV252315";
+const DEMO_TARGET = 730.02;
+
+/** The same "random" numbers every time, so screenshots don't change. */
+function noise(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296 - 0.5;
+  };
+}
+
+const LABELS: Record<TradeEventKind, string> = {
+  signal: "SIGNAL",
+  waiting: "WAITING FOR YOUR OK",
+  bought: "BOUGHT",
+  sold: "SOLD",
+  notFilled: "NOT FILLED",
+  skipped: "SKIPPED",
+  failed: "ORDER FAILED",
+};
+
+function demoEvent(
+  id: number,
+  minutesAgo: number,
+  kind: TradeEventKind,
+  buy: boolean,
+  side: Side,
+  count: number,
+  priceCents: number,
+  note: string,
+  more: Partial<TradeEvent> = {},
+): TradeEvent {
+  return {
+    id,
+    time: Math.round(DEMO_TRADE_NOW - minutesAgo * 60),
+    ticker: minutesAgo < 8 ? DEMO_TICKER : "KXZEC15M-26NOV25-EARLIER",
+    kind,
+    label: LABELS[kind],
+    buy,
+    side,
+    contracts: count,
+    priceCents,
+    valueCents: count * priceCents,
+    note,
+    ...more,
+  };
+}
+
+/** A sold line, with the result worked out as the app does. */
+const demoSold = (
+  id: number,
+  minutesAgo: number,
+  side: Side,
+  count: number,
+  priceCents: number,
+  entryCents: number,
+  heldSecs: number,
+  note: string,
+) =>
+  demoEvent(id, minutesAgo, "sold", false, side, count, priceCents, note, {
+    entryCents,
+    resultCents: count * (priceCents - entryCents),
+    heldSecs,
+  });
+
+function demoLog(): TradeEvent[] {
+  return [
+    demoEvent(
+      12,
+      2.3,
+      "bought",
+      true,
+      "up",
+      2.43,
+      41,
+      "ask 41¢ ≤ 44¢ (fair 48.6%)",
+      { spot: 730.71 },
+    ),
+    demoEvent(
+      11,
+      4.6,
+      "skipped",
+      true,
+      "up",
+      2.94,
+      34,
+      "You said no; not placed.",
+      { spot: 729.86 },
+    ),
+    demoSold(
+      10,
+      9.5,
+      "down",
+      1.85,
+      70,
+      54,
+      164,
+      "bid 70¢ ≥ 69¢, the edge is used up",
+    ),
+    demoEvent(
+      9,
+      12.2,
+      "bought",
+      true,
+      "down",
+      1.85,
+      54,
+      "ask 54¢ ≤ 57¢ (fair 62.4%)",
+    ),
+    demoEvent(
+      8,
+      27.1,
+      "notFilled",
+      true,
+      "up",
+      2.5,
+      40,
+      "The price moved; nothing was bought.",
+    ),
+    demoSold(7, 36, "up", 2.27, 37, 44, 155, "under a minute left"),
+    demoEvent(
+      6,
+      38.6,
+      "bought",
+      true,
+      "up",
+      2.27,
+      44,
+      "ask 44¢ ≤ 46¢ (fair 51.2%)",
+    ),
+    demoEvent(
+      5,
+      51.3,
+      "failed",
+      true,
+      "down",
+      2.08,
+      48,
+      "Kalshi answered 503: the exchange is busy.",
+    ),
+    demoSold(
+      4,
+      53.8,
+      "down",
+      2.13,
+      55,
+      47,
+      198,
+      "bid 55¢ ≥ 54¢, the edge is used up",
+    ),
+    demoEvent(
+      3,
+      57.1,
+      "bought",
+      true,
+      "down",
+      2.13,
+      47,
+      "ask 47¢ ≤ 50¢ (fair 55.8%)",
+    ),
+    demoSold(
+      2,
+      84,
+      "up",
+      3.45,
+      33,
+      29,
+      135,
+      "bid 33¢ ≥ 33¢, the edge is used up",
+    ),
+    demoEvent(
+      1,
+      86.2,
+      "bought",
+      true,
+      "up",
+      3.45,
+      29,
+      "ask 29¢ ≤ 31¢ (fair 36.0%)",
+    ),
+  ];
+}
+
+/** Where the sample market was at a few moments: [seconds in, price, fair Up]. */
+const DEMO_PATH: [number, number, number][] = [
+  [0, 730.0, 0.5],
+  [90, 729.52, 0.41],
+  [150, 729.2, 0.36],
+  [222, 729.86, 0.41],
+  [300, 730.25, 0.455],
+  [360, 730.71, 0.486],
+  [430, 730.9, 0.52],
+  [498, 731.18, 0.552],
+];
+
+function demoPoints(): TradePoint[] {
+  const random = noise(7);
+  const points: TradePoint[] = [];
+  const open = DEMO_CLOSE - 900;
+  let wobble = 0;
+  for (let t = open; t <= DEMO_TRADE_NOW; t += 2) {
+    const at = t - open;
+    const next = DEMO_PATH.findIndex(([when]) => when >= at);
+    const [t1, spot1, fair1] = DEMO_PATH[Math.max(1, next)]!;
+    const [t0, spot0, fair0] = DEMO_PATH[Math.max(1, next) - 1]!;
+    const part = (at - t0) / (t1 - t0);
+    // A little noise that eases back, so the lines look like a market.
+    wobble = wobble * 0.85 + random() * 0.6;
+    const settled = t >= DEMO_TRADE_NOW - 4 ? 0 : wobble;
+    const fairUp = fair0 + (fair1 - fair0) * part + settled * 0.012;
+    // The market's price trails the fair value: that gap is the edge.
+    const upAsk = Math.round(fairUp * 100 - 6.6 + random() * 1.2);
+    points.push({
+      t,
+      spot:
+        Math.round((spot0 + (spot1 - spot0) * part + settled * 0.09) * 100) /
+        100,
+      target: DEMO_TARGET,
+      upAsk,
+      downAsk: 102 - upAsk,
+      fairUp: Math.round(fairUp * 1000) / 1000,
+      secondsLeft: DEMO_CLOSE - t,
+    });
+  }
+  // End on the numbers the screens quote.
+  const last = points[points.length - 1]!;
+  Object.assign(last, { spot: 731.18, upAsk: 49, downAsk: 53, fairUp: 0.552 });
+  return points;
+}
+
+function demoSummary(log: TradeEvent[]): TradeSnapshot["summary"] {
+  const sold = log.filter((e) => e.kind === "sold");
+  const known = sold.filter((e) => e.resultCents !== undefined);
+  const held = known.reduce((sum, e) => sum + (e.heldSecs ?? 0), 0);
+  return {
+    realizedCents: known.reduce((sum, e) => sum + (e.resultCents ?? 0), 0),
+    closed: known.length,
+    won: known.filter((e) => (e.resultCents ?? 0) >= 0.5).length,
+    lost: known.filter((e) => (e.resultCents ?? 0) <= -0.5).length,
+    unknown: sold.length - known.length,
+    avgHoldSecs: known.length ? held / known.length : null,
+    bought: log.filter((e) => e.kind === "bought").length,
+  };
+}
+
+/** The balance after each fill, starting from $15.04. */
+function demoBalances(log: TradeEvent[]): TradeSnapshot["balances"] {
+  let cents = 1504;
+  const balances = [{ t: DEMO_TRADE_NOW - 95 * 60, cents }];
+  for (const event of [...log].reverse()) {
+    if (event.kind === "bought") cents -= event.valueCents;
+    else if (event.kind === "sold") cents += event.valueCents;
+    else continue;
+    balances.push({ t: event.time, cents: Math.round(cents) });
+  }
+  return balances;
+}
+
+export function demoTradeView(): TradeSnapshot {
+  const signal = demoParam("signal");
+  const holding = signal === null || signal === "sell";
+  let log = demoLog();
+  // Without the open position, the last buy never happened.
+  if (!holding) log = log.filter((event) => event.id !== 12);
+  const proposal: TradeEvent | null =
+    signal === "buy" || signal === "wait"
+      ? demoEvent(
+          13,
+          0.07,
+          signal === "wait" ? "waiting" : "signal",
+          true,
+          "up",
+          2.04,
+          49,
+          "ask 49¢ ≤ 51¢ (fair 55.2%)",
+          { spot: 731.18 },
+        )
+      : null;
+  if (proposal) log = [proposal, ...log];
+  const balances = demoBalances(log);
+  const verdict = proposal
+    ? "BUY UP: ask 49¢ ≤ 51¢ (fair 55.2%)"
+    : signal === "sell"
+      ? "SELL NOW: bid 52¢ ≥ 52¢, the edge is used up"
+      : holding
+        ? "HOLD: sell when the Up bid reaches 52¢ (now 47¢)"
+        : "NO BUY: no side is cheap enough for a 15% expected return after fees";
+  const upBid = signal === "sell" ? 52 : 47;
+  return {
+    running: signal !== "idle",
+    problem: null,
+    day: "2026-11-25",
+    ticker: DEMO_TICKER,
+    updated: DEMO_TRADE_NOW,
+    market: {
+      coin: "ZEC",
+      ticker: DEMO_TICKER,
+      closeTime: new Date(DEMO_CLOSE * 1000).toISOString(),
+      secondsLeft: 402,
+      target: DEMO_TARGET,
+      spot: 731.18,
+      upAsk: 49,
+      upBid,
+      downAsk: 53,
+      downBid: 51,
+      fairUp: 0.552,
+      sigmaPerMin: 0.0007,
+      verdict,
+      buyUpMax: 51,
+      buyDownMax: 41,
+      sellAt: holding ? 52 : null,
+      position: holding
+        ? { side: "up", contracts: 2.43, entryCents: 41 }
+        : { side: "none", contracts: 0, entryCents: null },
+      dustIgnored: false,
+      balanceCents: balances[balances.length - 1]!.cents,
+      day: {
+        buys: log.filter((e) => e.kind === "bought").length,
+        spentCents: Math.round(
+          log
+            .filter((e) => e.kind === "bought")
+            .reduce((sum, e) => sum + e.valueCents, 0),
+        ),
+      },
+    },
+    points: demoPoints(),
+    signal: {
+      kind:
+        signal === "idle"
+          ? "idle"
+          : signal === "buy"
+            ? "buy"
+            : signal === "wait"
+              ? "waitingOk"
+              : signal === "sell"
+                ? "sell"
+                : holding
+                  ? "holding"
+                  : "watching",
+      side: proposal || holding ? "up" : null,
+      contracts: proposal ? 2.04 : holding ? 2.43 : null,
+      priceCents: proposal ? 49 : signal === "sell" ? 52 : holding ? 41 : null,
+      note: signal === "idle" ? "" : verdict,
+      since: proposal ? proposal.time : DEMO_TRADE_NOW - (holding ? 138 : 31),
+    },
+    log,
+    balances,
+    summary: demoSummary(log),
+  };
+}
+
+/**
+ * The sample run one second on (`?demo&tick`): the market moves, and every
+ * few seconds a new line joins the log, to see that nothing on screen
+ * shifts when it does.
+ */
+export function demoTradeTick(view: TradeSnapshot, n: number): TradeSnapshot {
+  const market = view.market;
+  const last = view.points[view.points.length - 1];
+  if (!market || !last) return view;
+  const random = noise(n + 99);
+  const spot = Math.round(((last.spot ?? 731) + random() * 0.2) * 100) / 100;
+  const upAsk = Math.min(
+    97,
+    Math.max(3, (last.upAsk ?? 49) + Math.round(random() * 2.4)),
+  );
+  const t = last.t + 1;
+  const secondsLeft = Math.max(0, (market.secondsLeft ?? 0) - 1);
+  const log =
+    n % 6 === 0
+      ? [
+          demoEvent(
+            100 + n,
+            0,
+            "signal",
+            true,
+            "down",
+            1.9,
+            102 - upAsk,
+            "sample line from ?tick",
+            { time: t, spot },
+          ),
+          ...view.log,
+        ]
+      : view.log;
+  return {
+    ...view,
+    updated: t,
+    market: { ...market, spot, upAsk, downAsk: 102 - upAsk, secondsLeft },
+    points:
+      t - last.t >= 1 && n % 2 === 0
+        ? [
+            ...view.points,
+            { ...last, t, spot, upAsk, downAsk: 102 - upAsk, secondsLeft },
+          ]
+        : view.points,
+    log,
+  };
+}

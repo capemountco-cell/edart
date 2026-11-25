@@ -1,0 +1,1096 @@
+/*
+ * The trading terminal: the header and the Live, Signals and Performance
+ * screens.
+ *
+ * Calm on purpose. Everything is grey on near-black, lines are thin, and
+ * colour is kept for three things only: the current trade signal (yellow),
+ * the words UP and DOWN (muted green and red, always with ▲ or ▼), and the
+ * sign of a profit or loss. Nothing else is tinted, so those are what the
+ * eye finds.
+ *
+ * Nothing moves either: boxes have fixed heights, numbers are monospaced
+ * with tabular figures, and a line that is too long is cut, not wrapped.
+ * Text is 13px or larger; every control is at least 44px tall.
+ */
+:root {
+  --t-ground: #0a0c0f;
+  --t-panel: #0e1115;
+  --t-line: #1b2027;
+  --t-line-2: #2a313b;
+  /* On the ground: 15.6, 8.6 and 6.3 to 1. */
+  --t-text: #e6e9ed;
+  --t-text-2: #a7b0be;
+  --t-text-3: #8b95a5;
+  --t-up: #74c690;
+  --t-down: #e08a8a;
+  --t-signal: #e6c453;
+  --t-mono:
+    ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+/* ---- Header ----------------------------------------------------------- */
+
+.t-header {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--t-line);
+  background: var(--t-ground);
+}
+
+.t-nav,
+.t-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.t-subnav {
+  flex-shrink: 0;
+  padding: 8px 28px;
+  border-bottom: 1px solid var(--t-line);
+}
+
+.t-subnav-end {
+  margin-left: auto;
+}
+
+.t-nav-link {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--t-text-2);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.t-nav-link:hover {
+  color: var(--t-text);
+}
+
+.t-nav-link[aria-current="page"] {
+  background: #171b21;
+  color: var(--t-text);
+}
+
+.t-nav-link.minor {
+  color: var(--t-text-3);
+}
+
+.t-nav-link.minor[aria-current="page"] {
+  color: var(--t-text);
+}
+
+.t-nav-link:focus-visible,
+.t-run:focus-visible,
+.t-link:focus-visible,
+.tl-new-button:focus-visible,
+.tl-list.scroll:focus-visible {
+  outline: 2px solid var(--t-text-2);
+  outline-offset: 2px;
+}
+
+.t-nav-gap {
+  width: 1px;
+  height: 20px;
+  margin: 0 8px;
+  background: var(--t-line-2);
+}
+
+.t-header-right {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+
+.t-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  /* Room for "$1,234.56": the header doesn't shuffle as it changes. */
+  min-width: 84px;
+}
+
+.t-figure-value {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--t-text);
+}
+
+.t-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  /* As wide as its longest wording. */
+  min-width: 178px;
+  font-size: 14px;
+  color: var(--t-text-3);
+}
+
+.t-status.on {
+  color: var(--t-text-2);
+}
+
+.t-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--t-text-3);
+}
+
+.t-status.on .t-status-dot {
+  border-color: var(--t-text);
+  background: var(--t-text);
+}
+
+.t-run {
+  min-height: 44px;
+  min-width: 178px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.t-run.start {
+  border: 1px solid var(--t-text);
+  background: var(--t-text);
+  color: var(--t-ground);
+}
+
+.t-run.stop {
+  border: 1px solid var(--t-line-2);
+  background: transparent;
+  color: var(--t-text);
+}
+
+.t-run.stop:hover:not(:disabled) {
+  border-color: var(--t-text-3);
+}
+
+/* ---- Screens ----------------------------------------------------------- */
+
+.t-main {
+  background: var(--t-ground);
+  color: var(--t-text);
+  /* The scrollbar's space is always there, so it can't nudge the page. */
+  scrollbar-gutter: stable;
+}
+
+.t-loading {
+  margin: 0;
+  padding: 28px;
+  font-size: 15px;
+  color: var(--t-text-2);
+}
+
+.t-screen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 28px 28px;
+}
+
+.t-screen.stretch {
+  align-items: stretch;
+}
+
+.t-screen.column {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.t-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.t-col.wide {
+  flex: 999 1 640px;
+}
+
+.t-col.side {
+  flex: 1 1 400px;
+}
+
+.t-panel {
+  margin: 0;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background: var(--t-panel);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--t-text);
+}
+
+.t-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--t-text-2);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.t-link:hover {
+  color: var(--t-text);
+}
+
+/* ---- Words and numbers ------------------------------------------------- */
+
+.side-tag {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.side-tag.up {
+  color: var(--t-up);
+}
+
+.side-tag.down {
+  color: var(--t-down);
+}
+
+.result {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.result.gain {
+  color: var(--t-up);
+}
+
+.result.loss {
+  color: var(--t-down);
+}
+
+.result.flat {
+  color: var(--t-text-2);
+}
+
+.stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--t-text-3);
+  white-space: nowrap;
+}
+
+.stat-value {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--t-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-value .side-tag,
+.stat-value .result.flat {
+  font-family: inherit;
+}
+
+.stat-note {
+  font-size: 13px;
+  color: var(--t-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stat-row .stat {
+  padding: 12px 16px;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background: var(--t-panel);
+}
+
+.stat-row.four .stat {
+  padding: 16px 18px;
+  /* Label, number and note: three lines whether or not there is a note. */
+  min-height: 104px;
+}
+
+.stat-row.four .stat-value {
+  font-size: 26px;
+}
+
+/* ---- Live: the one large thing ----------------------------------------- */
+
+.focal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 32px;
+  min-height: 84px;
+  padding: 4px 4px 0;
+}
+
+.focal.stale {
+  opacity: 0.62;
+}
+
+.focal-main {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.focal-kicker {
+  font-size: 14px;
+  color: var(--t-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focal-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.focal-price {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.focal-gap {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  color: var(--t-text-2);
+  /* "▼ $12.34 below target" fits without pushing anything. */
+  min-width: 220px;
+}
+
+.focal .stat {
+  min-width: 92px;
+  padding-bottom: 6px;
+}
+
+/* ---- The signal slot: one size, whatever it says ----------------------- */
+
+.signal-slot {
+  box-sizing: border-box;
+  height: 132px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background: var(--t-panel);
+}
+
+.signal-slot.compact {
+  height: 92px;
+}
+
+.signal-slot.live {
+  border-color: var(--t-signal);
+  background: rgba(230, 196, 83, 0.07);
+}
+
+.slot-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 22px;
+}
+
+.signal-slot.compact .slot-main {
+  gap: 2px;
+  padding: 0 18px;
+}
+
+.slot-top {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.slot-tag {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--t-text-3);
+}
+
+.signal-slot.live .slot-tag {
+  color: var(--t-signal);
+}
+
+.slot-since {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+.slot-head {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--t-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.signal-slot.compact .slot-head {
+  font-size: 19px;
+}
+
+.signal-slot:not(.live) .slot-head {
+  font-weight: 500;
+  color: var(--t-text-2);
+}
+
+.slot-sub {
+  font-size: 15px;
+  color: var(--t-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.signal-slot.compact .slot-sub {
+  font-size: 14px;
+}
+
+.slot-figure {
+  width: 168px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 20px;
+  border-left: 1px solid var(--t-line);
+}
+
+.signal-slot.live .slot-figure {
+  border-left-color: rgba(230, 196, 83, 0.28);
+}
+
+.signal-slot.compact .slot-figure {
+  width: 132px;
+}
+
+.slot-number {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--t-text);
+}
+
+.signal-slot.compact .slot-number {
+  font-size: 24px;
+}
+
+/* ---- Charts ------------------------------------------------------------ */
+
+.chart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px 8px;
+}
+
+.chart-panel figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 18px;
+  min-height: 24px;
+  font-size: 14px;
+  color: var(--t-text-2);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.legend-mark {
+  flex-shrink: 0;
+}
+
+.legend-mark.lead {
+  width: 16px;
+  height: 0;
+  border-top: 1.5px solid #c5cbd4;
+}
+
+.legend-mark.quiet {
+  width: 16px;
+  height: 0;
+  border-top: 1.5px dashed #6f7887;
+}
+
+.legend-mark.filled,
+.legend-mark.hollow {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 1.5px solid #c5cbd4;
+}
+
+.legend-mark.filled {
+  background: #c5cbd4;
+}
+
+.chart {
+  width: 100%;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.chart svg {
+  display: block;
+}
+
+.chart-grid {
+  stroke: #151920;
+  stroke-width: 1;
+}
+
+.chart-level {
+  stroke: #596270;
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+}
+
+.chart-band {
+  fill: rgba(255, 255, 255, 0.028);
+}
+
+.chart-line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-line.lead {
+  stroke: #c5cbd4;
+  stroke-width: 1.5;
+}
+
+.chart-line.quiet {
+  stroke: #6f7887;
+  stroke-width: 1.25;
+  stroke-dasharray: 5 5;
+}
+
+.chart-axis {
+  font-family: var(--t-mono);
+  font-size: 13px;
+  fill: var(--t-text-3);
+}
+
+.chart-note {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  fill: var(--t-text-3);
+}
+
+.chart-dot {
+  stroke: #e6e9ed;
+  stroke-width: 1.5;
+}
+
+.chart-dot.filled {
+  fill: #e6e9ed;
+  stroke: var(--t-panel);
+}
+
+.chart-dot.hollow {
+  fill: var(--t-panel);
+  stroke: #c5cbd4;
+  stroke-width: 1.75;
+}
+
+.chart-dot.current {
+  fill: var(--t-signal);
+  stroke: var(--t-panel);
+}
+
+.chart-halo {
+  fill: rgba(230, 196, 83, 0.16);
+}
+
+.chart-tag {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--t-text);
+  /* A dark edge, so a label that crosses the line stays readable. */
+  paint-order: stroke;
+  stroke: var(--t-panel);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.chart-tag .up {
+  fill: var(--t-up);
+}
+
+.chart-tag .down {
+  fill: var(--t-down);
+}
+
+.chart-tag .signal {
+  fill: var(--t-signal);
+}
+
+/* ---- Position ---------------------------------------------------------- */
+
+.position {
+  box-sizing: border-box;
+  height: 178px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 14px;
+  overflow: hidden;
+}
+
+.position > :not(.panel-head) {
+  margin: 0 16px;
+}
+
+.position-line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.position-result {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.position-sub,
+.position-foot {
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+.position-detail {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--t-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.position-bar {
+  flex-shrink: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: #1b2027;
+  overflow: hidden;
+}
+
+.position-bar span {
+  display: block;
+  height: 100%;
+  background: #8b95a5;
+}
+
+.limits-today {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+/* ---- The log: fixed rows, newest first --------------------------------- */
+
+.tl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tl-list.fixed {
+  overflow: hidden;
+}
+
+.tl-row {
+  box-sizing: border-box;
+  height: 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-top: 1px solid var(--t-line);
+}
+
+.tl-note time {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tl-title,
+.tl-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-title {
+  font-size: 14px;
+  color: var(--t-text-2);
+}
+
+.tl-label {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--t-text-2);
+}
+
+.tl-rest {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filled orders read a step brighter than everything that wasn't. */
+.tl-row.bought .tl-title,
+.tl-row.bought .tl-label,
+.tl-row.sold .tl-title,
+.tl-row.sold .tl-label {
+  color: var(--t-text);
+}
+
+.tl-row.waiting .tl-label {
+  color: var(--t-signal);
+}
+
+.tl-note {
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+.tl-result {
+  min-width: 64px;
+  text-align: right;
+  font-size: 14px;
+}
+
+.tl-empty {
+  padding: 18px 16px;
+  border-top: 1px solid var(--t-line);
+  font-size: 14px;
+  color: var(--t-text-3);
+}
+
+.tl-panel {
+  /* When the columns are side by side the log is as tall as the left
+     column; stacked under it, it gets a height of its own. */
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+}
+
+.tl-box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.tl-new {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-top: 1px solid var(--t-line);
+}
+
+.tl-new-note {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+.tl-new-button[hidden] {
+  display: none;
+}
+
+.tl-new-button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--t-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tl-new-button,
+.tl-new-button:hover {
+  background: #171b21;
+}
+
+.tl-list.scroll {
+  position: absolute;
+  inset: 44px 0 0 0;
+  overflow-y: auto;
+  /* The list is its own scroller: the page never moves with it. */
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+
+.tl-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-top: 1px solid var(--t-line);
+  font-size: 14px;
+  color: var(--t-text-2);
+}
+
+.tl-foot-value {
+  font-size: 17px;
+}
+
+/* ---- Performance: the table --------------------------------------------- */
+
+.table-panel {
+  overflow-x: auto;
+}
+
+.t-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.t-table th {
+  padding: 14px 16px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--t-text-3);
+  white-space: nowrap;
+}
+
+.t-table td {
+  height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid var(--t-line);
+  color: var(--t-text-2);
+  white-space: nowrap;
+}
+
+.t-table .n,
+.t-table .mono {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-table .n {
+  text-align: right;
+}
+
+.t-table th.n {
+  font-family: inherit;
+}
+
+.t-table .why {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--t-text-3);
+}
+
+.t-table .table-empty {
+  height: 72px;
+  white-space: normal;
+  color: var(--t-text-3);
+}
+
+.table-foot {
+  margin: 0;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--t-line);
+  font-size: 13px;
+  color: var(--t-text-3);
+}
+
+/* ---- The approval card, docked ------------------------------------------ */
+
+.modal-layer.docked {
+  inset: auto 0 0 0;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 28px 24px;
+  background: none;
+  backdrop-filter: none;
+  /* Only the card takes clicks: the screen behind stays usable. */
+  pointer-events: none;
+}
+
+.modal-layer.docked .modal {
+  pointer-events: auto;
+  max-width: 400px;
+  gap: 8px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--t-signal);
+  background: #12151a;
+}
+
+.modal-layer.docked .eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--t-signal);
+}
+
+.modal-layer.docked .modal-title {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.modal-layer.docked .modal-market {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.modal-layer.docked .modal-actions {
+  margin-top: 8px;
+}
+
+.modal-layer.docked .modal-actions button {
+  min-height: 44px;
+  box-shadow: none;
+}
+
+/* ---- Smaller windows ----------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .t-header,
+  .t-subnav {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .t-screen {
+    padding: 14px 16px 24px;
+  }
+
+  .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .t-figure {
+    align-items: flex-start;
+  }
+
+  .slot-figure {
+    display: none;
+  }
+
+  .modal-layer.docked {
+    padding: 0 16px 16px;
+  }
+}
