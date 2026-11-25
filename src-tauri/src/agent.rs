@@ -105,6 +105,9 @@ pub fn start(app: AppHandle, goal: &str, settings: Settings) -> Result<(), Strin
                     text: outcome.summary(),
                 });
             });
+            if trading.enabled && outcome.continues_trading() {
+                keep_trading(&worker);
+            }
         });
     if let Err(e) = spawned {
         update(&app, |s| {
@@ -116,6 +119,43 @@ pub fn start(app: AppHandle, goal: &str, settings: Settings) -> Result<(), Strin
         });
     }
     Ok(())
+}
+
+/// How long to wait before the next run of a trading session, and between
+/// tries when it can't start yet (the iPhone isn't connected, say).
+const NEXT_RUN_MS: u64 = 3_000;
+const RETRY_START_MS: u64 = 10_000;
+
+/// A trading session goes on by itself: start the next run, and keep
+/// trying while it can't start. Ends when the user presses Stop, turns
+/// trading off, or starts a run themselves.
+fn keep_trading(app: &AppHandle) {
+    let mut wait = NEXT_RUN_MS;
+    loop {
+        pause(wait);
+        if STOP.load(Ordering::SeqCst) || status().running {
+            return;
+        }
+        let Ok(current) =
+            crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))
+        else {
+            return;
+        };
+        if !current.trading.enabled {
+            return;
+        }
+        match start(app.clone(), "", current) {
+            Ok(()) => return,
+            Err(why) => {
+                update(app, |s| {
+                    s.push(Entry::Problem {
+                        text: format!("Can’t start the next trading run yet: {why} Trying again in 10 seconds."),
+                    })
+                });
+                wait = RETRY_START_MS;
+            }
+        }
+    }
 }
 
 /// Ask the agent to stop. It finishes the gesture in hand first.

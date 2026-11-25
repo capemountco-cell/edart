@@ -94,11 +94,17 @@ fn bt_restart(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Pause: stop any agent run and free the iPhone (no pointer, no taps)
+/// Pause: free the iPhone (no pointer, no taps) and stop any run that
+/// isn't a trading run,
 /// without forgetting the pairing.
 #[tauri::command]
 fn bt_pause(app: AppHandle) -> Result<(), String> {
-    agent::stop(&app);
+    // A trading run only watches and signals, so it goes on while paused
+    // (its taps are refused until Resume). Any other run stops.
+    let trading = trading::limits(&app).map(|l| l.enabled).unwrap_or(false);
+    if !trading {
+        agent::stop(&app);
+    }
     app.run_on_main_thread(ble::pause)
         .map_err(|e| e.to_string())
 }
