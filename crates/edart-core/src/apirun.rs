@@ -11,9 +11,6 @@ use serde::{Deserialize, Serialize};
 use crate::ledger::Now;
 use crate::trading::TradingLimits;
 
-/// Buys the user approves one by one before the run trades on its own, so
-/// the first orders can be checked. "Confirm each buy" keeps asking.
-pub const FIRST_APPROVALS: u32 = 3;
 /// Shortest and longest pause between steps.
 pub const WAIT_MS: (u64, u64) = (1_000, 30_000);
 /// The pause after a step failed.
@@ -238,10 +235,10 @@ impl TickResponse {
     }
 }
 
-/// Whether a buy needs the user's yes first: the first few of a run, or all
-/// of them with "Confirm each buy" on. Sells never do: they only reduce risk.
-pub fn needs_approval(order: &Order, approved_so_far: u32, limits: &TradingLimits) -> bool {
-    order.is_buy() && (limits.confirm_each_buy || approved_so_far < FIRST_APPROVALS)
+/// The request for one step of an API trading run. The run never waits
+/// for the user: the backend places what it decides, within the limits.
+pub fn trade_request(limits: &TradingLimits, now: Now) -> TickRequest {
+    request(limits, now, Mode::Trade, None)
 }
 
 /// The request for one step.
@@ -283,17 +280,20 @@ mod tests {
     }
 
     #[test]
-    fn the_first_buys_ask_and_sells_never_do() {
-        let limits = TradingLimits::default();
-        assert!(needs_approval(&order("buy"), 0, &limits));
-        assert!(needs_approval(&order("buy"), FIRST_APPROVALS - 1, &limits));
-        assert!(!needs_approval(&order("buy"), FIRST_APPROVALS, &limits));
-        assert!(!needs_approval(&order("sell"), 0, &limits));
-        let always = TradingLimits {
+    fn an_api_run_always_trades_and_never_waits_for_approval() {
+        // Even with "Confirm each buy" on (an iPhone-run setting).
+        let limits = TradingLimits {
             confirm_each_buy: true,
             ..TradingLimits::default()
         };
-        assert!(needs_approval(&order("buy"), 99, &always));
+        let now = Now {
+            unix: 1_795_580_000,
+            utc_offset: 0,
+        };
+        let r = trade_request(&limits, now);
+        assert_eq!(r.mode, Mode::Trade);
+        assert!(r.approve.is_none());
+        assert!(order("buy").is_buy());
     }
 
     #[test]

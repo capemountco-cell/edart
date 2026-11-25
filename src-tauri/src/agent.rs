@@ -324,7 +324,6 @@ fn api_problem(app: &AppHandle, text: String) {
 }
 
 fn api_work(app: &AppHandle) {
-    let mut approved: u32 = 0;
     let mut n: u32 = 0;
     while !STOP.load(Ordering::SeqCst) {
         let Ok(settings) =
@@ -335,14 +334,9 @@ fn api_work(app: &AppHandle) {
             continue;
         };
         let limits = settings.trading.clone().sanitized();
-        // Trade on its own only once the first buys were approved.
-        let ask_first = limits.confirm_each_buy || approved < apirun::FIRST_APPROVALS;
-        let mode = if ask_first {
-            apirun::Mode::Watch
-        } else {
-            apirun::Mode::Trade
-        };
-        let request = apirun::request(&limits, clock::now(), mode, None);
+        // The backend places what it decides, buys and sells alike, within
+        // the limits: nothing waits for the user.
+        let request = apirun::trade_request(&limits, clock::now());
         let response = match api_tick(&settings, &request) {
             Ok(r) => r,
             Err(why) => {
@@ -356,76 +350,7 @@ fn api_work(app: &AppHandle) {
         };
         n += 1;
         api_seen(app, n, &response, false);
-        let mut wait = response.wait_ms();
-
-        // A proposed order (watch mode): sells go through at once, buys
-        // wait for the user's yes.
-        if let (Some(order), None) = (&response.order, &response.placed) {
-            let go = if apirun::needs_approval(order, approved, &limits) {
-                let buy = guard::BuyInfo {
-                    side: Some(if order.outcome == "yes" {
-                        edart_core::ledger::Side::Up
-                    } else {
-                        edart_core::ledger::Side::Down
-                    }),
-                    stake_cents: order.cost_cents(),
-                    market: "ZEC 15 min (Kalshi API)".into(),
-                };
-                tradeview::update(app, |v| v.waiting(clock::now()));
-                let answer = trading::ask_user(app, &buy, &order.text, true);
-                let skipped = match answer {
-                    guard::Confirmation::Approved => None,
-                    guard::Confirmation::Declined => Some("You said no; not placed."),
-                    guard::Confirmation::TimedOut => Some("No answer in time; not placed."),
-                    guard::Confirmation::Stopped => {
-                        Some("The run was stopped before you answered; not placed.")
-                    }
-                };
-                match skipped {
-                    None => approved += 1,
-                    Some(why) => tradeview::update(app, |v| v.skipped(clock::now(), why)),
-                }
-                skipped.is_none()
-            } else {
-                true
-            };
-            if go && !STOP.load(Ordering::SeqCst) {
-                let request = apirun::request(
-                    &limits,
-                    clock::now(),
-                    apirun::Mode::Watch,
-                    Some(order.approve()),
-                );
-                match api_tick(&settings, &request) {
-                    Ok(r) => {
-                        n += 1;
-                        api_seen(app, n, &r, true);
-                        wait = r.wait_ms();
-                    }
-                    Err(why) => {
-                        tradeview::update(app, |v| {
-                            v.failed(
-                                clock::now(),
-                                &format!(
-                                    "The trading step didn’t answer ({why}), so Edart can’t tell \
-                                     whether Kalshi took the order. Check your Kalshi account."
-                                ),
-                            )
-                        });
-                        update(app, |s| {
-                            s.push(Entry::Problem {
-                                text: format!("API trading: {why}."),
-                            })
-                        });
-                    }
-                }
-            } else if go {
-                tradeview::update(app, |v| {
-                    v.skipped(clock::now(), "The run was stopped; not placed.")
-                });
-            }
-        }
-        pause(wait);
+        pause(response.wait_ms());
     }
 }
 
