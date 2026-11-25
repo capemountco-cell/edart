@@ -8,7 +8,11 @@ import {
   parseCount,
   parseDollars,
 } from "../lib/money";
-import type { LedgerEvent, TradingChange } from "../lib/native";
+import {
+  startApiTrading,
+  type LedgerEvent,
+  type TradingChange,
+} from "../lib/native";
 import { errorText, type Edart } from "../lib/useEdart";
 import type { Route } from "../App";
 
@@ -73,6 +77,19 @@ export function Trading({
     setError(null);
     try {
       await app.startTradingRun();
+      go("control");
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const startApi = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      await startApiTrading();
       go("control");
     } catch (cause) {
       setError(errorText(cause));
@@ -338,6 +355,22 @@ export function Trading({
           <p className="fine">
             {blocker ??
               `Starts the agent with the playbook, for up to ${trading.maxSteps} steps. Watch it, and stop it, on the Control screen.`}
+          </p>
+        </div>
+        <div className="run-row">
+          <button
+            type="button"
+            className="secondary"
+            disabled={!trading.enabled || app.agent.running || starting}
+            onClick={() => void startApi()}
+          >
+            Start API trading run
+          </button>
+          <p className="fine">
+            Trades through Kalshi’s API with the key saved on your backend: no
+            iPhone, no screenshots. It asks you before each of its first three
+            buys, then trades on its own within these limits. Sells go through
+            at once. Runs until you press Stop.
           </p>
         </div>
       </section>

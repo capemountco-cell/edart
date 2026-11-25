@@ -5,6 +5,7 @@
 //! run on Linux in CI, without a window, a webview or a Mac.
 
 pub mod agent;
+pub mod apirun;
 pub mod base64;
 pub mod gatt;
 pub mod gesture;

@@ -149,7 +149,8 @@ export function Chat({
           Agent
           {agent.running && (
             <span className="chat-progress">
-              Step {Math.max(1, agent.step)} of {agent.maxSteps}
+              Step {Math.max(1, agent.step)}
+              {agent.maxSteps > 0 && ` of ${agent.maxSteps}`}
             </span>
           )}
         </span>
