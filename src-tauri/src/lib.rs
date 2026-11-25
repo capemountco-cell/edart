@@ -331,6 +331,13 @@ fn agent_start(app: AppHandle, goal: String) -> Result<(), String> {
     agent::start(app, &goal, current)
 }
 
+/// Start an API trading run (Kalshi's API; no iPhone needed).
+#[tauri::command]
+fn api_trade_start(app: AppHandle) -> Result<(), String> {
+    let current = settings::load(&settings_path(&app)?)?;
+    agent::start_api(app, current)
+}
+
 /// Say something to the agent while it works.
 #[tauri::command]
 fn agent_say(app: AppHandle, text: String) -> Result<(), String> {
@@ -451,6 +458,7 @@ pub fn run() {
             agent_start,
             agent_stop,
             agent_say,
+            api_trade_start,
             agent_clear,
             // Trading rails.
             trading::trading_get,

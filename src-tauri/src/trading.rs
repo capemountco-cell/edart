@@ -105,43 +105,7 @@ impl Rails for AppRails<'_> {
     }
 
     fn confirm(&mut self, buy: &BuyInfo, summary: &str) -> Confirmation {
-        let id = with_confirm(|c| {
-            c.last_id += 1;
-            c.answer = None;
-            c.asking = Some(Asking {
-                id: c.last_id,
-                buy: buy.clone(),
-                summary: summary.to_string(),
-                since: Instant::now(),
-            });
-            c.last_id
-        });
-        let _ = self.app.emit(CHANGED_EVENT, ());
-        let started = Instant::now();
-        let answer = loop {
-            if let Some(approved) =
-                with_confirm(|c| c.answer.filter(|(for_id, _)| *for_id == id).map(|a| a.1))
-            {
-                break if approved {
-                    Confirmation::Approved
-                } else {
-                    Confirmation::Declined
-                };
-            }
-            if self.source == Source::Agent && agent::stop_requested() {
-                break Confirmation::Stopped;
-            }
-            if started.elapsed() >= CONFIRM_FOR {
-                break Confirmation::TimedOut;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        };
-        with_confirm(|c| {
-            c.asking = None;
-            c.answer = None;
-        });
-        let _ = self.app.emit(CHANGED_EVENT, ());
-        answer
+        ask_user(self.app, buy, summary, self.source == Source::Agent)
     }
 
     fn perform(&mut self, gesture: &Gesture, screen: Screen) -> Result<(), String> {
@@ -191,6 +155,53 @@ fn view(app: &AppHandle, limits: &TradingLimits) -> TradingView {
         clock::now(),
         pending,
     )
+}
+
+/// Ask the user about a buy on the approval card and wait for the answer.
+/// `stop_with_agent`: pressing the agent's Stop ends the wait.
+pub fn ask_user(
+    app: &AppHandle,
+    buy: &BuyInfo,
+    summary: &str,
+    stop_with_agent: bool,
+) -> Confirmation {
+    let id = with_confirm(|c| {
+        c.last_id += 1;
+        c.answer = None;
+        c.asking = Some(Asking {
+            id: c.last_id,
+            buy: buy.clone(),
+            summary: summary.to_string(),
+            since: Instant::now(),
+        });
+        c.last_id
+    });
+    let _ = app.emit(CHANGED_EVENT, ());
+    let started = Instant::now();
+    let answer = loop {
+        if let Some(approved) =
+            with_confirm(|c| c.answer.filter(|(for_id, _)| *for_id == id).map(|a| a.1))
+        {
+            break if approved {
+                Confirmation::Approved
+            } else {
+                Confirmation::Declined
+            };
+        }
+        if stop_with_agent && agent::stop_requested() {
+            break Confirmation::Stopped;
+        }
+        if started.elapsed() >= CONFIRM_FOR {
+            break Confirmation::TimedOut;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    with_confirm(|c| {
+        c.asking = None;
+        c.answer = None;
+    });
+    let _ = app.emit(CHANGED_EVENT, ());
+    answer
 }
 
 #[tauri::command]

@@ -86,6 +86,11 @@ impl Settings {
         format!("{}/api/health", self.api_base())
     }
 
+    /// The backend's API trading step.
+    pub fn tick_url(&self) -> String {
+        format!("{}/api/kalshi/tick", self.api_base())
+    }
+
     /// Where the backend's trading limits are read.
     pub fn limits_url(&self) -> String {
         format!("{}/api/trading/limits", self.api_base())

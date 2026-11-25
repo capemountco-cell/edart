@@ -234,6 +234,8 @@ export interface AgentStatus {
 export const agentStatus = () => call<AgentStatus>("agent_status");
 /** Start the agent on a goal. Rejects with a sentence when it can't. */
 export const startAgent = (goal: string) => call<void>("agent_start", { goal });
+/** Start an API trading run: Kalshi's API, no iPhone needed. */
+export const startApiTrading = () => call<void>("api_trade_start");
 /** Say something to the running agent; it answers, then carries on. */
 export const sayToAgent = (text: string) => call<void>("agent_say", { text });
 export const stopAgent = () => call<void>("agent_stop");
