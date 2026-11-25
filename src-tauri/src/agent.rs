@@ -82,6 +82,7 @@ pub fn start(app: AppHandle, goal: &str, settings: Settings) -> Result<(), Strin
             allow_typing: settings.allow_typing,
         });
         STOP.store(false, Ordering::SeqCst);
+        NOTES.lock().unwrap_or_else(|e| e.into_inner()).clear();
         status.running = true;
         status.stopping = false;
         status.step = 0;
@@ -137,10 +138,39 @@ pub fn clear(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Sleep, waking early when Stop is pressed.
+/// What the user said during the run, waiting for the next step.
+static NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn notes_waiting() -> bool {
+    !NOTES.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+}
+
+/// Say something to the agent while it works. It stops waiting, answers
+/// at its next step and then carries on.
+pub fn say(app: &AppHandle, text: &str) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(());
+    }
+    if !status().running {
+        return Err("The agent isn’t running; send it as a new request.".into());
+    }
+    NOTES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(text.to_string());
+    update(app, |s| {
+        s.push(Entry::Note {
+            text: text.to_string(),
+        })
+    });
+    Ok(())
+}
+
+/// Sleep, waking early when Stop is pressed or the user says something.
 fn pause(ms: u64) {
     let mut left = ms;
-    while left > 0 && !STOP.load(Ordering::Relaxed) {
+    while left > 0 && !STOP.load(Ordering::Relaxed) && !notes_waiting() {
         let nap = left.min(50);
         std::thread::sleep(Duration::from_millis(nap));
         left -= nap;
@@ -278,6 +308,12 @@ fn work(app: &AppHandle, mut run: Run, settings: &Settings) -> Outcome {
         {
             let trading = current.trading.clone().sanitized();
             run.set_instructions(trading.instructions(current.instructions.as_deref()));
+        }
+        // What the user said since the last step comes first.
+        let said: Vec<String> =
+            std::mem::take(&mut *NOTES.lock().unwrap_or_else(|e| e.into_inner()));
+        for text in &said {
+            run.tell(text);
         }
         let (response, seen) = match ask(&run, settings) {
             Ok(answer) => answer,

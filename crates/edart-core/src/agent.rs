@@ -538,7 +538,7 @@ pub fn exchanges(entries: &[Entry]) -> Vec<Exchange> {
                     last.outcome = Some(text.clone());
                 }
             }
-            Entry::Step { .. } | Entry::Problem { .. } => {}
+            Entry::Step { .. } | Entry::Note { .. } | Entry::Problem { .. } => {}
         }
     }
     found
@@ -780,6 +780,21 @@ impl Run {
             .then_some(Outcome::Failed(message))
     }
 
+    /// Pass on something the user said while the run is going. The model
+    /// answers it at its next step, then carries on with the goal.
+    pub fn tell(&mut self, text: &str) {
+        let text = text.trim();
+        if text.is_empty() {
+            return;
+        }
+        self.push(
+            Role::User,
+            format!(
+                "Message from the user while you work. It comes first: answer it in your reason, do what it asks if it changes the task, then carry on: {text}"
+            ),
+        );
+    }
+
     /// Add to the history, dropping the oldest exchanges past the limit.
     /// The API puts the goal first as a user message, so what is kept
     /// always starts with an assistant message.
@@ -838,6 +853,8 @@ pub enum Entry {
         thought: String,
         action: String,
     },
+    /// Something the user said while the agent was working.
+    Note { text: String },
     /// Something went wrong; the run may go on.
     Problem { text: String },
     /// The run ended.
@@ -1521,5 +1538,28 @@ mod tests {
     fn long_text_is_shortened_on_a_character_boundary() {
         assert_eq!(shorten("héllo", 10), "héllo");
         assert_eq!(shorten("ééééé", 3), "ééé…");
+    }
+
+    #[test]
+    fn what_the_user_says_mid_run_comes_first_and_the_run_goes_on() {
+        let mut run = Run::new("Trade by the playbook", Limits::default()).unwrap();
+        run.tell("  ");
+        assert!(run.history().is_empty());
+        run.tell("Did you mean Up or Down?");
+        let last = run.history().last().unwrap();
+        assert_eq!(last.role, Role::User);
+        assert!(last.content.contains("Did you mean Up or Down?"));
+        assert!(last.content.contains("answer it in your reason"));
+        assert_eq!(run.check(false), None);
+        // A note is not a new request in the chat's recap.
+        let entries = vec![
+            Entry::Goal {
+                text: "Trade".into(),
+            },
+            Entry::Note {
+                text: "Up or Down?".into(),
+            },
+        ];
+        assert_eq!(exchanges(&entries).len(), 1);
     }
 }

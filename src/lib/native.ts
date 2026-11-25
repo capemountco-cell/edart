@@ -218,6 +218,7 @@ export const testSettings = () => call<ConnectionTest>("settings_test");
 export type AgentEntry =
   | { kind: "goal"; text: string }
   | { kind: "step"; n: number; thought: string; action: string }
+  | { kind: "note"; text: string }
   | { kind: "problem"; text: string }
   | { kind: "finished"; success: boolean; text: string };
 
@@ -233,6 +234,8 @@ export interface AgentStatus {
 export const agentStatus = () => call<AgentStatus>("agent_status");
 /** Start the agent on a goal. Rejects with a sentence when it can't. */
 export const startAgent = (goal: string) => call<void>("agent_start", { goal });
+/** Say something to the running agent; it answers, then carries on. */
+export const sayToAgent = (text: string) => call<void>("agent_say", { text });
 export const stopAgent = () => call<void>("agent_stop");
 /** Forget the conversation. */
 export const clearAgent = () => call<void>("agent_clear");

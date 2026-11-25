@@ -14,6 +14,68 @@ const SUGGESTIONS = [
  * The agent: what you asked, what it thought and did, and how it ended.
  * The loop itself runs in Rust; this shows its status and sends goals.
  */
+/** Up in green, Down in red, inside a trade signal. */
+function Sides({ text }: { text: string }) {
+  const parts = text.split(/(🟢\s*UP|🔴\s*DOWN)/u);
+  return (
+    <>
+      {parts.map((part, i) =>
+        /^🟢/u.test(part) ? (
+          <b key={i} className="side up">
+            UP
+          </b>
+        ) : /^🔴/u.test(part) ? (
+          <b key={i} className="side down">
+            DOWN
+          </b>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * A step's thought. The service marks lines: a trade signal ("🟡 TRADE:")
+ * shows as a yellow card with Up in green and Down in red, an answer to the
+ * user ("💬") stands out, and the pricing line ("📊") is quieter.
+ */
+function Thought({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("\n").map((line, i) => {
+        const trade = /^(🟡\s*TRADE:|📣)\s*/u.exec(line);
+        if (trade) {
+          return (
+            <span key={i} className="signal" role="status">
+              <span className="signal-tag">Trade</span>
+              <span>
+                <Sides text={line.slice(trade[0].length)} />
+              </span>
+            </span>
+          );
+        }
+        if (line.startsWith("💬")) {
+          return (
+            <span key={i} className="answer">
+              <Sides text={line.replace(/^💬\s*/u, "")} />
+            </span>
+          );
+        }
+        if (line.startsWith("📊")) {
+          return (
+            <span key={i} className="quant">
+              <Sides text={line.replace(/^📊\s*/u, "")} />
+            </span>
+          );
+        }
+        return <span key={i}>{line}</span>;
+      })}
+    </>
+  );
+}
+
 export function Chat({
   agent,
   blocker,
@@ -45,8 +107,10 @@ export function Chat({
     if (el) el.scrollTop = el.scrollHeight;
   }, [agent.entries.length, agent.running]);
 
+  // While the agent runs, a message goes to it (it answers, then carries
+  // on); otherwise it starts a new run.
   const canSend =
-    !agent.running && !sending && blocker === null && draft.trim() !== "";
+    !sending && (agent.running || blocker === null) && draft.trim() !== "";
 
   const send = async () => {
     if (!canSend) return;
@@ -131,13 +195,19 @@ export function Chat({
                       {entry.text}
                     </li>
                   );
+                case "note":
+                  return (
+                    <li key={i} className="say goal note">
+                      {entry.text}
+                    </li>
+                  );
                 case "step":
                   return (
                     <li key={i} className="say step">
                       <span className="step-n">{entry.n}</span>
                       <span className="step-text">
                         <strong>{entry.action}</strong>
-                        {entry.thought && <span>{entry.thought}</span>}
+                        {entry.thought && <Thought text={entry.thought} />}
                       </span>
                     </li>
                   );
@@ -196,13 +266,24 @@ export function Chat({
             id={sheet ? "ask-sheet" : "ask"}
             ref={field}
             rows={sheet ? 1 : 2}
-            placeholder="Do anything…"
+            placeholder={
+              agent.running ? "Ask or tell it something…" : "Do anything…"
+            }
             value={draft}
-            disabled={agent.running}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKey}
           />
-          {agent.running ? (
+          {agent.running && draft.trim() !== "" ? (
+            <button
+              type="button"
+              className="send"
+              aria-label="Send to the agent"
+              disabled={!canSend}
+              onClick={() => void send()}
+            >
+              <SendIcon />
+            </button>
+          ) : agent.running ? (
             <button
               type="button"
               className="send stop"

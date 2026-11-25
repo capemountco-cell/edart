@@ -325,6 +325,12 @@ fn agent_start(app: AppHandle, goal: String) -> Result<(), String> {
     agent::start(app, &goal, current)
 }
 
+/// Say something to the agent while it works.
+#[tauri::command]
+fn agent_say(app: AppHandle, text: String) -> Result<(), String> {
+    agent::say(&app, &text)
+}
+
 #[tauri::command]
 fn agent_stop(app: AppHandle) {
     agent::stop(&app);
@@ -438,6 +444,7 @@ pub fn run() {
             agent_status,
             agent_start,
             agent_stop,
+            agent_say,
             agent_clear,
             // Trading rails.
             trading::trading_get,
