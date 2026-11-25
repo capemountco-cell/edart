@@ -470,6 +470,13 @@ export interface TradeSnapshot {
   updated: number | null;
   /** Oldest first, the current market only. */
   points: TradePoint[];
+  /**
+   * The coin's price about once a second, oldest first, the current
+   * market only: the trading steps' readings and the live feed's.
+   */
+  spots: { t: number; v: number }[];
+  /** The newest price, wherever it came from. For showing only. */
+  live: { t: number; v: number } | null;
   signal: CurrentSignal;
   /** Newest first. */
   log: TradeEvent[];
@@ -477,6 +484,13 @@ export interface TradeSnapshot {
   balances: { t: number; cents: number }[];
   summary: TradeSummary;
 }
+
+/**
+ * Say that a screen is showing the live price, so the Mac keeps reading
+ * it (about once a second) for a few more seconds. Call it every couple
+ * of seconds while such a screen is open.
+ */
+export const wantPriceFeed = () => call<void>("price_feed_want");
 
 /** What the trading screens (Live, Signals, Performance) draw. */
 export const tradeView = () => call<TradeSnapshot>("trade_view");

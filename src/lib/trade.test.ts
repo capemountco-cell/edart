@@ -9,11 +9,15 @@ import {
   duration,
   eventTitle,
   focusSide,
+  livePrice,
   marketWindow,
   niceCeil,
+  plain,
   quote,
   signedDollars,
   spotDomain,
+  timeLeft,
+  timeOfDay,
 } from "./trade";
 
 describe("money and time", () => {
@@ -28,8 +32,13 @@ describe("money and time", () => {
   });
 
   it("formats clocks and durations", () => {
-    expect(clock(402)).toBe("06:42");
-    expect(clock(-3)).toBe("00:00");
+    expect(clock(402)).toBe("6:42");
+    expect(clock(9)).toBe("0:09");
+    expect(clock(-3)).toBe("0:00");
+    expect(timeOfDay(Date.UTC(2026, 10, 25, 12, 5, 9) / 1000)).toMatch(
+      /^\d{1,2}:05:09 [AP]M$/,
+    );
+    expect(timeOfDay(0, false)).toMatch(/^\d{1,2}:00 [AP]M$/);
     expect(duration(160)).toBe("2m 40s");
     expect(duration(45)).toBe("45s");
   });
@@ -75,6 +84,35 @@ describe("the log's words", () => {
     expect(closed.length).toBe(view.summary.closed + view.summary.unknown);
     const total = closed.reduce((sum, t) => sum + (t.resultCents ?? 0), 0);
     expect(total).toBeCloseTo(view.summary.realizedCents);
+  });
+
+  it("counts the time left from the closing time, every second", () => {
+    const close = Date.parse(view.market!.closeTime!) / 1000;
+    expect(timeLeft(view, close - 322)).toBe(322);
+    expect(timeLeft(view, close - 321)).toBe(321);
+    expect(timeLeft(view, close + 5)).toBe(0);
+    // Without a closing time, from the last step's count.
+    const loose = {
+      ...view,
+      updated: 1000,
+      market: { ...view.market!, closeTime: null, secondsLeft: 60 },
+    };
+    expect(timeLeft(loose, 1010)).toBe(50);
+    expect(timeLeft({ ...view, market: null }, 0)).toBe(null);
+  });
+
+  it("shows the live feed's price when there is one", () => {
+    expect(livePrice(view)).toBe(view.live!.v);
+    expect(livePrice({ ...view, live: null })).toBe(view.market!.spot);
+  });
+
+  it("spells out the model's shorthand", () => {
+    expect(plain("ask 41¢ ≤ 44¢ (fair 48.6%)")).toBe(
+      "price 41¢ is at or under 44¢ (fair value 48.6%)",
+    );
+    expect(plain("HOLD: sell when the Up bid reaches 52¢ (now 47¢)")).toBe(
+      "HOLD: sell when the Up selling price reaches 52¢ (now 47¢)",
+    );
   });
 
   it("follows the held side", () => {

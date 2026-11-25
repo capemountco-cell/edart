@@ -24,6 +24,8 @@ pub const KEEP_POINTS_SECS: i64 = 30 * 60;
 /// The least time between two points: steps come about once a second, and
 /// a chart a few hundred pixels wide can't show more.
 pub const POINT_EVERY_SECS: i64 = 2;
+/// The least time between two readings of the live price.
+pub const SPOT_EVERY_SECS: i64 = 1;
 /// Most lines kept in the log.
 pub const MAX_LOG: usize = 200;
 /// Most balance readings kept for the day's chart.
@@ -145,6 +147,14 @@ pub struct Point {
     pub seconds_left: Option<f64>,
 }
 
+/// The coin's price at a moment: from a trading step, or from the live
+/// price feed between steps. For showing only; no trade is decided on it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub t: i64,
+    pub v: f64,
+}
+
 /// The account's balance at a moment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Balance {
@@ -227,6 +237,12 @@ pub struct Snapshot {
     pub updated: Option<i64>,
     /// Oldest first, for the current market only.
     pub points: Vec<Point>,
+    /// The coin's price about once a second, oldest first, for the
+    /// current market only: the trading steps' readings and the live
+    /// feed's between them.
+    pub spots: Vec<Spot>,
+    /// The newest price, wherever it came from.
+    pub live: Option<Spot>,
     pub signal: CurrentSignal,
     /// Newest first.
     pub log: Vec<EventView>,
@@ -257,6 +273,8 @@ pub struct TradeView {
     /// Why the buy the model wanted isn't allowed, at the last step.
     refused: Option<String>,
     points: Vec<Point>,
+    spots: Vec<Spot>,
+    live: Option<Spot>,
     /// Newest first.
     log: Vec<TradeEvent>,
     balances: Vec<Balance>,
@@ -374,6 +392,8 @@ impl TradeView {
             updated: None,
             refused: None,
             points: Vec::new(),
+            spots: Vec::new(),
+            live: None,
             log: Vec::new(),
             balances: Vec::new(),
             next_id: 1,
@@ -498,7 +518,11 @@ impl TradeView {
         if ticker.is_some() && ticker != self.ticker {
             // A new market: its chart starts empty.
             self.points.clear();
+            self.spots.clear();
             self.ticker = ticker;
+        }
+        if let Some(spot) = state.spot {
+            self.spot(unix, spot);
         }
         let due = self
             .points
@@ -527,6 +551,31 @@ impl TradeView {
             }
         }
         self.market = Some(state.clone());
+    }
+
+    /// A reading of the coin's price from the live feed, between trading
+    /// steps. It moves the charts and the big number; nothing is decided
+    /// on it.
+    pub fn price(&mut self, now: Now, value: f64) {
+        if value.is_finite() && value > 0.0 {
+            self.spot(now.unix, value);
+        }
+    }
+
+    fn spot(&mut self, unix: i64, value: f64) {
+        let reading = Spot { t: unix, v: value };
+        self.live = Some(reading);
+        match self.spots.last_mut() {
+            // Two readings in one second: the newer one stands.
+            Some(last) if unix - last.t < SPOT_EVERY_SECS => last.v = value,
+            _ => self.spots.push(reading),
+        }
+        self.spots.retain(|p| p.t > unix - KEEP_POINTS_SECS);
+    }
+
+    /// True while an API trading run is going.
+    pub fn running(&self) -> bool {
+        self.running
     }
 
     /// A new line for a proposed order. Returns its id.
@@ -727,6 +776,8 @@ impl TradeView {
             ticker: self.ticker.clone(),
             updated: self.updated,
             points: self.points.clone(),
+            spots: self.spots.clone(),
+            live: self.live,
             signal: self.signal(),
             log: self
                 .log
@@ -1147,6 +1198,31 @@ mod tests {
             .log
             .iter()
             .all(|e| Some(&e.event.ticker) != snap.ticker.as_ref()));
+
+        // The live feed's readings join the steps', once a second, and
+        // start over with the market like the points do.
+        assert_eq!(snap.spots.len(), 1);
+        view.price(at(KEEP_POINTS_SECS + 8), 701.5);
+        view.price(at(KEEP_POINTS_SECS + 8), 701.6);
+        view.price(at(KEEP_POINTS_SECS + 8), f64::NAN);
+        let snap = view.snapshot();
+        assert_eq!(
+            snap.spots,
+            vec![
+                Spot {
+                    t: T0 + KEEP_POINTS_SECS + 7,
+                    v: 701.0
+                },
+                Spot {
+                    t: T0 + KEEP_POINTS_SECS + 8,
+                    v: 701.6
+                },
+            ]
+        );
+        assert_eq!(snap.live, snap.spots.last().copied());
+        // They never touch the log or what the model saw.
+        assert_eq!(snap.log.len(), 1);
+        assert_eq!(snap.market.as_ref().unwrap().spot, Some(701.0));
 
         // No state: no market, and the points wait.
         view.tick(at(KEEP_POINTS_SECS + 9), &TickResponse::default(), false);

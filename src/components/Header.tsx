@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Route } from "../App";
 import { dollars } from "../lib/trade";
 import { errorText, type Edart } from "../lib/useEdart";
+import { Num } from "./motion";
 import { Result } from "./trade";
 
 /** The screens a trader uses, in the order they are used. */
@@ -104,16 +105,16 @@ export function Header({
         </nav>
         <div className="t-header-right">
           <div className="t-figure">
-            <span className="stat-label">Balance</span>
+            <span className="stat-label">Cash balance</span>
             <span className="t-figure-value">
-              {balance === null ? "—" : dollars(balance)}
+              <Num value={balance} format={dollars} />
             </span>
           </div>
           <div
             className="t-figure"
             title="Closed trades today: what was sold minus what it cost, before fees"
           >
-            <span className="stat-label">Today</span>
+            <span className="stat-label">Profit today</span>
             <span className="t-figure-value">
               <Result
                 cents={

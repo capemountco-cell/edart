@@ -57,6 +57,8 @@ export interface ChartProps {
   lines?: ChartLine[];
   bands?: ChartBand[];
   markers?: ChartMarker[];
+  /** Where the line is right now: a dot that pulses gently. */
+  now?: { t: number; v: number } | null;
   /** Values that get a grid line and a number at the right edge. */
   yTicks: number[];
   formatY: (value: number) => string;
@@ -112,6 +114,7 @@ function Drawing({
   lines = [],
   bands = [],
   markers = [],
+  now = null,
   yTicks,
   formatY,
   xLabels,
@@ -294,6 +297,22 @@ function Drawing({
         >
           {empty}
         </text>
+      )}
+      {now && (
+        <g aria-hidden="true">
+          <circle
+            className="chart-now-ring"
+            cx={px(now.t)}
+            cy={clampY(now.v)}
+            r={9}
+          />
+          <circle
+            className="chart-now"
+            cx={px(now.t)}
+            cy={clampY(now.v)}
+            r={3}
+          />
+        </g>
       )}
       {placed.map(({ marker, cx, cy, text }) => (
         <g key={marker.id}>
