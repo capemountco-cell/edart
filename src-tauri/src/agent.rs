@@ -32,6 +32,9 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(90);
 
 static STATUS: Mutex<Option<AgentStatus>> = Mutex::new(None);
 static STOP: AtomicBool = AtomicBool::new(false);
+/// The user pressed Stop: trading isn't started again by itself until
+/// they press Start or open Edart again.
+static USER_STOPPED: AtomicBool = AtomicBool::new(false);
 
 fn update(app: &AppHandle, f: impl FnOnce(&mut AgentStatus)) {
     {
@@ -39,6 +42,7 @@ fn update(app: &AppHandle, f: impl FnOnce(&mut AgentStatus)) {
         f(guard.get_or_insert_with(AgentStatus::default));
     }
     let _ = app.emit(CHANGED_EVENT, ());
+    crate::tray::refresh(app);
 }
 
 pub fn status() -> AgentStatus {
@@ -159,11 +163,59 @@ fn keep_trading(app: &AppHandle) {
     }
 }
 
+/// The user pressed Start: trading may restart by itself again.
+pub fn user_start(app: &AppHandle) -> Result<(), String> {
+    USER_STOPPED.store(false, Ordering::SeqCst);
+    let current = crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))?;
+    start_api(app.clone(), current)
+}
+
+/// The user pressed Stop: stop, and don't start again by itself.
+pub fn user_stop(app: &AppHandle) {
+    USER_STOPPED.store(true, Ordering::SeqCst);
+    stop(app);
+}
+
+/// How often the watchdog checks that trading is running.
+const AUTO_TRADE_EVERY_MS: u64 = 15_000;
+
+/// Keep an API trading run going without the user pressing anything: start
+/// one when Edart opens (once a token is saved) and start it again whenever
+/// it isn't running (after a wake from sleep, a crash of the run, anything)
+/// unless the user pressed Stop.
+pub fn auto_trade(app: AppHandle) {
+    let spawned = std::thread::Builder::new()
+        .name("edart-auto-trade".into())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(3));
+            loop {
+                let settings =
+                    crate::settings_path(&app).and_then(|path| edart_core::settings::load(&path));
+                let s = status();
+                if let Ok(current) = settings {
+                    let go = edart_core::awake::should_auto_trade(
+                        USER_STOPPED.load(Ordering::SeqCst),
+                        current.token.is_some(),
+                        s.running || s.stopping,
+                    );
+                    if go {
+                        if let Err(why) = start_api(app.clone(), current) {
+                            eprintln!("edart: couldn’t start trading by itself: {why}");
+                        }
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(AUTO_TRADE_EVERY_MS));
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("edart: couldn’t start the trading watchdog: {e}");
+    }
+}
+
 /// Start an API trading run: no screenshots and no iPhone. The backend's
-/// trading step reads Kalshi and the exchanges and, when allowed, places
-/// the order through Kalshi's API. The first buys of a run (or every buy,
-/// with "Confirm each buy") wait for the user's yes on the approval card;
-/// sells go through at once. Runs until Stop.
+/// trading step reads Kalshi and the exchanges and places the order
+/// through Kalshi's API, buys and sells alike, within the limits. Runs
+/// until Stop.
 pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
     if settings.token.is_none() {
         return Err("Add your Edart token in Settings first.".into());
@@ -181,7 +233,17 @@ pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
         status.step = 0;
         status.max_steps = 0;
         status.push(Entry::Goal {
-            text: "API trading run: ZEC 15 min through Kalshi’s API".into(),
+            text: "API trading run: 15-minute crypto markets through Kalshi’s API".into(),
+        });
+    }
+    if let Some(mode) = crate::awake::on_run_start(&app) {
+        update(&app, |s| {
+            s.push(Entry::Problem {
+                text: format!(
+                    "Keeping your Mac awake while Edart trades ({}). Change it from Edart’s menu bar item.",
+                    mode.label()
+                ),
+            })
         });
     }
     let _ = app.emit(CHANGED_EVENT, ());

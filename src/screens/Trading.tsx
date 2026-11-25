@@ -183,10 +183,10 @@ export function Trading({
               </button>
             )}
             <p className="fine">
-              Trades the ZEC 15 min market through Kalshi’s API with the key
-              saved on your backend: no iPhone, no screenshots. It asks you
-              before each of its first three buys, then trades on its own within
-              these limits. Sells go through at once. Runs until you press Stop.
+              Trades the 15-minute crypto markets through Kalshi’s API with the
+              key saved on your backend: no iPhone, no screenshots. Buys and
+              sells go through on their own within these limits. It starts by
+              itself when Edart opens and keeps going until you press Stop.
             </p>
           </div>
           {error && (
@@ -308,7 +308,7 @@ export function Trading({
               <span>
                 {rails
                   ? "Ask you to approve every buy before the slide. Off, buys within the rules above go straight through; the rules hold either way."
-                  : "Ask you to approve every buy. Off, Edart asks only for the first three buys of a run; the limits above hold either way."}
+                  : "For iPhone trading runs. API trading places its orders on its own within the limits above."}
               </span>
             </div>
             <Switch

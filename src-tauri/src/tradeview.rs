@@ -47,12 +47,18 @@ pub fn update(app: &AppHandle, f: impl FnOnce(&mut TradeView)) {
         }
     });
     let _ = app.emit(CHANGED_EVENT, ());
+    crate::tray::refresh(app);
 }
 
 /// What the trading screens draw.
 #[tauri::command]
 pub fn trade_view(app: AppHandle) -> Snapshot {
-    with(&app, |view| view.snapshot())
+    snapshot(&app)
+}
+
+/// The record as the screens and the menu bar see it.
+pub fn snapshot(app: &AppHandle) -> Snapshot {
+    with(app, |view| view.snapshot())
 }
 
 /// When the screens last said they are showing prices, in milliseconds
