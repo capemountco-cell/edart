@@ -11,8 +11,8 @@
  * `&screen=live` (the default), `signals` and `performance` show the
  * trading screens with a sample run; `&signal=buy`, `wait`, `sell`,
  * `watch` or `idle` picks what the signal slot says (holding otherwise);
- * `&tick` keeps the sample market moving, with a new log line every few
- * seconds.
+ * `&tick` runs the sample market's clock: the price moves and the time
+ * left counts down every second, with a new log line every few seconds.
  */
 import type {
   AgentStatus,
@@ -658,6 +658,10 @@ export function demoTradeView(): TradeSnapshot {
       },
     },
     points: demoPoints(),
+    spots: demoPoints().flatMap((p) =>
+      p.spot === null ? [] : [{ t: p.t, v: p.spot }],
+    ),
+    live: { t: DEMO_TRADE_NOW, v: 731.18 },
     signal: {
       kind:
         signal === "idle"
@@ -683,23 +687,36 @@ export function demoTradeView(): TradeSnapshot {
   };
 }
 
+/** The sample run's clock: 6:42 before its market ends. */
+export const DEMO_TRADE_START = DEMO_TRADE_NOW;
+
 /**
- * The sample run one second on (`?demo&tick`): the market moves, and every
- * few seconds a new line joins the log, to see that nothing on screen
- * shifts when it does.
+ * The sample run `n` seconds on (`?demo&tick`): the live price moves every
+ * second, a trading step answers every third, and every few seconds a new
+ * line joins the log, to see that nothing on screen shifts when it does.
  */
 export function demoTradeTick(view: TradeSnapshot, n: number): TradeSnapshot {
   const market = view.market;
   const last = view.points[view.points.length - 1];
   if (!market || !last) return view;
   const random = noise(n + 99);
-  const spot = Math.round(((last.spot ?? 731) + random() * 0.2) * 100) / 100;
+  const t = DEMO_TRADE_NOW + n;
+  const before = view.live?.v ?? market.spot ?? 731;
+  // It wanders around the target, so both sides get their turn.
+  const spot =
+    Math.round(
+      (before + random() * 0.16 + (DEMO_TARGET - 0.2 - before) * 0.03) * 100,
+    ) / 100;
+  const live = { t, v: spot };
+  const spots = [...view.spots, live];
+  if (n % 3 !== 0) return { ...view, live, spots };
+  // A trading step: the market's prices and the model's numbers move too.
   const upAsk = Math.min(
     97,
     Math.max(3, (last.upAsk ?? 49) + Math.round(random() * 2.4)),
   );
-  const t = last.t + 1;
-  const secondsLeft = Math.max(0, (market.secondsLeft ?? 0) - 1);
+  const fairUp = Math.min(0.97, Math.max(0.03, (upAsk + 6) / 100));
+  const secondsLeft = Math.max(0, DEMO_CLOSE - t);
   const log =
     n % 6 === 0
       ? [
@@ -719,15 +736,23 @@ export function demoTradeTick(view: TradeSnapshot, n: number): TradeSnapshot {
       : view.log;
   return {
     ...view,
+    live,
+    spots,
     updated: t,
-    market: { ...market, spot, upAsk, downAsk: 102 - upAsk, secondsLeft },
-    points:
-      t - last.t >= 1 && n % 2 === 0
-        ? [
-            ...view.points,
-            { ...last, t, spot, upAsk, downAsk: 102 - upAsk, secondsLeft },
-          ]
-        : view.points,
+    market: {
+      ...market,
+      spot,
+      upAsk,
+      upBid: upAsk - 2,
+      downAsk: 102 - upAsk,
+      downBid: 100 - upAsk,
+      fairUp,
+      secondsLeft,
+    },
+    points: [
+      ...view.points,
+      { ...last, t, spot, upAsk, downAsk: 102 - upAsk, fairUp, secondsLeft },
+    ],
     log,
   };
 }

@@ -419,6 +419,8 @@ pub fn run() {
             mcp::start(app.handle());
             // Trading limits set on the backend, checked every minute.
             trading::follow_remote_limits(app.handle().clone());
+            // The live price for the trading screens, while they need it.
+            tradeview::follow_price(app.handle().clone());
             // USB touch control needs Xcode, which this user can't install,
             // so it is not started: the cable is used for the screen mirror
             // only, and taps go over Bluetooth. The code stays for later.
@@ -468,6 +470,7 @@ pub fn run() {
             trading::trading_confirm,
             // The trading screens.
             tradeview::trade_view,
+            tradeview::price_feed_want,
             // MCP connector.
             mcp::mcp_status,
             mcp::mcp_set_enabled

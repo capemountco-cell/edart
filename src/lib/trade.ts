@@ -46,10 +46,43 @@ export function price(value: number): string {
   })}`;
 }
 
-/** 402 → "06:42". Never negative. */
+/** 322 → "5:22", 9 → "0:09". Never negative. */
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * How long the market on screen has left at `now` (seconds since 1970):
+ * counted from its closing time on this Mac's clock, so it goes down
+ * every second whether or not a trading step has just answered.
+ */
+export function timeLeft(snapshot: TradeSnapshot, now: number): number | null {
+  const { market, updated } = snapshot;
+  if (!market) return null;
+  const close = market.closeTime ? Date.parse(market.closeTime) / 1000 : NaN;
+  if (Number.isFinite(close)) return Math.max(0, close - now);
+  if (market.secondsLeft === null || updated === null)
+    return market.secondsLeft;
+  return Math.max(0, market.secondsLeft - (now - updated));
+}
+
+/** The newest price of the coin: the live feed's, else the last step's. */
+export function livePrice(snapshot: TradeSnapshot): number | null {
+  return snapshot.live?.v ?? snapshot.market?.spot ?? null;
+}
+
+/**
+ * The model's reasons in plain words: its notes say "ask" and "bid" and
+ * use ≤ and ≥, which the screens spell out.
+ */
+export function plain(note: string): string {
+  return note
+    .replace(/\bask\b/gi, "price")
+    .replace(/\bbid\b/gi, "selling price")
+    .replace(/\s*≤\s*/g, " is at or under ")
+    .replace(/\s*≥\s*/g, " is at or above ")
+    .replace(/\(fair /g, "(fair value ");
 }
 
 /** 160 → "2m 40s", 45 → "45s". */
@@ -60,11 +93,11 @@ export function duration(seconds: number): string {
     : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
-/** Seconds since 1970 → "11:08:21" (or "11:08") in local time. */
+/** Seconds since 1970 → "8:16:02 PM" (or "8:16 PM") in the Mac's time. */
 export function timeOfDay(unix: number, seconds = true): string {
   return new Date(unix * 1000).toLocaleTimeString("en-US", {
-    hour12: false,
-    hour: "2-digit",
+    hour12: true,
+    hour: "numeric",
     minute: "2-digit",
     second: seconds ? "2-digit" : undefined,
   });
@@ -208,16 +241,17 @@ export function eventTitle(event: TradeEvent): {
   side: Side;
   rest: string;
 } {
-  const executed = event.kind === "bought" || event.kind === "sold";
-  const verb = event.buy ? "buy" : "sell";
   const amount = `${contracts(event.contracts)} at ${cents(event.priceCents)}`;
   return {
     label: event.label,
     side: event.side,
     // A fill says what it cost or brought in; anything else says it is
     // only what was asked for.
-    rest: executed
-      ? `${amount} · ${dollars(event.valueCents)}`
-      : `${verb} ${amount}`,
+    rest:
+      event.kind === "bought"
+        ? `${amount} · cost ${dollars(event.valueCents)}`
+        : event.kind === "sold"
+          ? `${amount} · got ${dollars(event.valueCents)}`
+          : `${event.buy ? "buy" : "sell"} of ${amount}`,
   };
 }

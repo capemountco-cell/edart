@@ -6,11 +6,13 @@ import type {
   Side,
   TradeEvent,
 } from "../lib/native";
+import { Num } from "./motion";
 import {
   cents,
   contracts,
   dollars,
   eventTitle,
+  plain,
   quote,
   resultTone,
   sideArrow,
@@ -35,7 +37,7 @@ export function Result({ cents: value }: { cents: number | null | undefined }) {
   }
   return (
     <span className={`result ${resultTone(value)}`}>
-      {signedDollars(value)}
+      <Num value={value} format={signedDollars} />
     </span>
   );
 }
@@ -59,24 +61,79 @@ export function Stat({
   );
 }
 
+/**
+ * Which side is winning right now, in one line that is always there: the
+ * first thing to read. Above the target, UP wins; below it, DOWN does.
+ * Green or red by side, with the arrow and the words, so it doesn't rest
+ * on colour. Its box is one size whatever it says.
+ */
+export function Standing({
+  coin,
+  price,
+  target,
+}: {
+  coin: string;
+  price: number | null;
+  target: number | null;
+}) {
+  const gap = price !== null && target !== null ? price - target : null;
+  const side: Side | null =
+    gap === null || gap === 0 ? null : gap > 0 ? "up" : "down";
+  return (
+    <section
+      className={`standing ${side ?? "none"}`}
+      aria-label="Which side is winning"
+      aria-live="off"
+    >
+      {gap === null ? (
+        <span className="standing-text">
+          Waiting for a market: no target price yet
+        </span>
+      ) : side === null ? (
+        <span className="standing-text">
+          {coin} is exactly at the target price: neither side is winning
+        </span>
+      ) : (
+        <>
+          <span className="standing-arrow" aria-hidden="true">
+            {sideArrow(side)}
+          </span>
+          <span className="standing-text">
+            {coin} is {side === "up" ? "ABOVE" : "BELOW"} the target price:{" "}
+            <strong>{sideWord(side)} is winning</strong>
+          </span>
+          <span className="standing-gap">
+            <Num
+              value={gap}
+              format={(v) => `${v >= 0 ? "+" : "−"}$${Math.abs(v).toFixed(2)}`}
+            />
+            <span className="standing-gap-note">
+              {side === "up" ? "above" : "below"} target
+            </span>
+          </span>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** What the signal slot says for each state. */
 function slotText(signal: CurrentSignal, market: MarketState | null) {
   const side = signal.side;
   const sized =
     signal.contracts !== null && signal.priceCents !== null
-      ? `${contracts(signal.contracts)} contracts at ${cents(signal.priceCents)}`
+      ? `${contracts(signal.contracts)} contracts at ${cents(signal.priceCents)} each`
       : "";
+  const note = plain(signal.note);
   const bid = side ? quote(market, side).bid : null;
   const ask = side ? quote(market, side).ask : null;
-  const figure = (label: string, value: number | null) => ({
-    label,
-    value: value === null ? "—" : cents(value),
-  });
+  const figure = (label: string, value: number | null) => ({ label, value });
+  const name = side ? sideWord(side) : "";
   switch (signal.kind) {
     case "idle":
       return {
         tag: "NOT RUNNING",
-        head: "API trading is stopped",
+        head: "Edart is not trading",
         sub: "Press Start API trading. Edart asks you before each of its first three buys.",
         figure: figure("Signal", null),
       };
@@ -84,10 +141,8 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
       return {
         tag: "BUY SIGNAL",
         head: "Buy",
-        sub: [`${sized} · not placed yet`, signal.note]
-          .filter(Boolean)
-          .join(" · "),
-        figure: figure("Ask now", ask),
+        sub: [`${sized} · not bought yet`, note].filter(Boolean).join(" · "),
+        figure: figure(`${name} costs now`, ask),
       };
     case "waitingOk":
       return {
@@ -95,34 +150,34 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
         head: "Buy",
         sub: [
           signal.contracts !== null && signal.priceCents !== null
-            ? `${sized} · ${dollars(signal.contracts * signal.priceCents)} · nothing is placed until you approve`
-            : "Nothing is placed until you approve",
-          signal.note,
+            ? `${sized} · ${dollars(signal.contracts * signal.priceCents)} in all · nothing is bought until you approve`
+            : "Nothing is bought until you approve",
+          note,
         ].join(" · "),
-        figure: figure("Ask now", ask),
+        figure: figure(`${name} costs now`, ask),
       };
     case "sell":
       return {
         tag: "SELL SIGNAL",
         head: "Sell",
-        sub: [`Sells go through without asking`, signal.note]
+        sub: ["Edart sells without asking you", note]
           .filter(Boolean)
           .join(" · "),
-        figure: figure("Bid now", bid),
+        figure: figure(`${name} sells now for`, bid),
       };
     case "holding":
       return {
         tag: "HOLDING",
-        head: "Holding",
-        sub: signal.note || sized,
-        figure: figure("Bid now", bid),
+        head: "You hold",
+        sub: note || sized,
+        figure: figure(`${name} sells now for`, bid),
       };
     case "watching":
       return {
         tag: "WATCHING",
         head: "No trade right now",
-        sub: signal.note || "Looking about once a second.",
-        figure: figure("UP ask", market?.upAsk ?? null),
+        sub: note || "Edart looks at the market about once a second.",
+        figure: figure("UP costs now", market?.upAsk ?? null),
       };
   }
 }
@@ -172,7 +227,9 @@ export function SignalSlot({
       </div>
       <div className="slot-figure">
         <span className="stat-label">{text.figure.label}</span>
-        <span className="slot-number">{text.figure.value}</span>
+        <span className="slot-number">
+          <Num value={text.figure.value} format={cents} />
+        </span>
       </div>
     </section>
   );
@@ -189,11 +246,11 @@ function LogRow({ event }: { event: TradeEvent }) {
           <SideTag side={title.side} />{" "}
           <span className="tl-rest">{title.rest}</span>
         </span>
-        <span className="tl-note" title={event.note}>
+        <span className="tl-note" title={plain(event.note)}>
           <time dateTime={new Date(event.time * 1000).toISOString()}>
             {timeOfDay(event.time)}
           </time>
-          {event.note ? ` · ${event.note}` : ""}
+          {event.note ? ` · ${plain(event.note)}` : ""}
         </span>
       </span>
       <span className="tl-result">

@@ -11,6 +11,7 @@ import {
   spotDomain,
   timeOfDay,
 } from "../lib/trade";
+import { useGlide } from "./motion";
 import {
   Chart,
   ChartPanel,
@@ -92,14 +93,10 @@ export function PriceChart({
   snapshot: TradeSnapshot;
   height: number;
 }) {
-  const { market, points, updated } = snapshot;
-  const line = points.flatMap((p) =>
-    p.spot === null ? [] : [{ t: p.t, v: p.spot }],
-  );
-  const last = line[line.length - 1];
-  if (market?.spot != null && updated !== null && (!last || updated > last.t)) {
-    line.push({ t: updated, v: market.spot });
-  }
+  const { market, points, spots } = snapshot;
+  // The trading steps' readings and the live feed's, about one a second.
+  const line = spots;
+  const drawn = useGlide(line);
   const target = market?.target ?? points[points.length - 1]?.target ?? null;
   const dots = markers(
     snapshot,
@@ -120,7 +117,7 @@ export function PriceChart({
       legend={
         <>
           <LegendKey kind="lead">{coin} price</LegendKey>
-          <LegendKey kind="quiet">Target</LegendKey>
+          <LegendKey kind="quiet">Target price</LegendKey>
           <LegendKey kind="filled">Filled order</LegendKey>
         </>
       }
@@ -136,11 +133,18 @@ export function PriceChart({
         height={height}
         x={marketWindow(snapshot)}
         y={y}
-        series={[{ id: "spot", points: line, tone: "lead" }]}
+        series={[{ id: "spot", points: drawn, tone: "lead" }]}
+        now={drawn[drawn.length - 1] ?? null}
         lines={
           target === null
             ? []
-            : [{ v: target, label: `TARGET ${target.toFixed(2)}` }]
+            : [
+                {
+                  v: target,
+                  label: `TARGET PRICE $${target.toFixed(2)}`,
+                  at: "right",
+                },
+              ]
         }
         markers={dots}
         yTicks={[mid - half, mid - half / 2, mid, mid + half / 2, mid + half]}
@@ -193,10 +197,15 @@ export function SideChart({
   );
   const now = quote(market, side);
   const last = ask[ask.length - 1];
-  if (now.ask !== null && updated !== null && (!last || updated > last.t)) {
-    ask.push({ t: updated, v: now.ask });
-    if (now.fair !== null) fair.push({ t: updated, v: now.fair });
+  // The market's price holds between trading steps: the line runs on to
+  // the present, beside the price chart's.
+  const present = Math.max(updated ?? 0, snapshot.live?.t ?? 0);
+  if (now.ask !== null && (!last || present > last.t)) {
+    ask.push({ t: present, v: now.ask });
+    if (now.fair !== null) fair.push({ t: present, v: now.fair });
   }
+  const askDrawn = useGlide(ask);
+  const fairDrawn = useGlide(fair);
   const holding = heldSide(market) === side;
   const sellAt = holding ? (market?.sellAt ?? null) : null;
   const buyMax = holding ? null : now.buyMax;
@@ -240,14 +249,14 @@ export function SideChart({
             {sideArrow(side)} {word}
           </span>{" "}
           {which === "all"
-            ? "price, with every signal and filled order"
-            : "price against what the model says it is worth"}
+            ? "price (what it costs to buy), with every signal and filled order"
+            : "price (what it costs to buy) against what Edart’s model says it is worth"}
         </>
       }
       legend={
         <>
-          <LegendKey kind="lead">Market price</LegendKey>
-          <LegendKey kind="quiet">Fair value</LegendKey>
+          <LegendKey kind="lead">Price to buy</LegendKey>
+          <LegendKey kind="quiet">Worth, by the model</LegendKey>
           <LegendKey kind="filled">Filled order</LegendKey>
           {which === "all" && (
             <LegendKey kind="hollow">Signal, not filled</LegendKey>
@@ -271,9 +280,10 @@ export function SideChart({
         x={marketWindow(snapshot)}
         y={y}
         series={[
-          { id: "fair", points: fair, tone: "quiet" },
-          { id: "ask", points: ask, tone: "lead" },
+          { id: "fair", points: fairDrawn, tone: "quiet" },
+          { id: "ask", points: askDrawn, tone: "lead" },
         ]}
+        now={askDrawn[askDrawn.length - 1] ?? null}
         bands={
           buyMax === null
             ? []
@@ -281,14 +291,20 @@ export function SideChart({
                 {
                   from: y[0],
                   to: buyMax,
-                  label: `BUYS AT ${cents(buyMax)} OR LESS`,
+                  label: `EDART BUYS AT ${cents(buyMax)} OR LESS`,
                 },
               ]
         }
         lines={
           sellAt === null
             ? []
-            : [{ v: sellAt, label: `SELLS AT ${cents(sellAt)}`, at: "right" }]
+            : [
+                {
+                  v: sellAt,
+                  label: `EDART SELLS AT ${cents(sellAt)}`,
+                  at: "right",
+                },
+              ]
         }
         markers={dots}
         yTicks={ticks}

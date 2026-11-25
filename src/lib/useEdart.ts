@@ -7,6 +7,7 @@ import {
   DEMO_MIRROR,
   DEMO_MIRROR_OFF,
   DEMO_SETTINGS,
+  DEMO_TRADE_START,
   DEMO_USB,
   demoAgent,
   demoParam,
@@ -36,6 +37,7 @@ import {
   tradeView,
   tradingLedger,
   usbStatus,
+  wantPriceFeed,
   type AgentStatus,
   type BluetoothStatus,
   type Gesture,
@@ -151,12 +153,31 @@ export function useEdart() {
     }
   }, [demo]);
 
-  // `?demo&tick`: the sample market keeps moving.
+  /**
+   * The time on this Mac, in whole seconds since 1970, moving once a
+   * second: what the time left in a market is counted from. In `?demo`
+   * it is the sample run's clock, which stands still without `&tick`.
+   */
+  const [now, setNow] = useState(() =>
+    demo ? DEMO_TRADE_START : Math.floor(Date.now() / 1000),
+  );
+  useEffect(() => {
+    if (demo) return;
+    // Looked at four times a second, so the count changes on the second.
+    const timer = window.setInterval(() => {
+      const second = Math.floor(Date.now() / 1000);
+      setNow((was) => (was === second ? was : second));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [demo]);
+
+  // `?demo&tick`: the sample market's clock runs.
   useEffect(() => {
     if (!demo || demoParam("tick") === null) return;
     let n = 0;
     const timer = window.setInterval(() => {
       n += 1;
+      setNow(DEMO_TRADE_START + n);
       setTrade((view) => (view?.running ? demoTradeTick(view, n) : view));
     }, 1000);
     return () => window.clearInterval(timer);
@@ -395,6 +416,7 @@ export function useEdart() {
     trading,
     ledger,
     trade,
+    now,
     startApi,
     changeTrading,
     answerBuy,
@@ -432,4 +454,19 @@ export function useNarrow(width: number): boolean {
     return () => media.removeEventListener("change", update);
   }, [query]);
   return narrow;
+}
+
+/**
+ * While a screen that shows the live price is open, keep telling the Mac
+ * so: it then reads the price about once a second, and stops a few
+ * seconds after the screen is left.
+ */
+export function usePriceFeed() {
+  useEffect(() => {
+    if (isDemo() || !nativeAvailable()) return;
+    const want = () => void wantPriceFeed().catch(() => {});
+    want();
+    const timer = window.setInterval(want, 2000);
+    return () => window.clearInterval(timer);
+  }, []);
 }

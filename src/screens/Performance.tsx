@@ -6,6 +6,7 @@ import {
   contracts,
   dollars,
   duration,
+  plain,
   timeOfDay,
 } from "../lib/trade";
 import type { Edart } from "../lib/useEdart";
@@ -40,11 +41,11 @@ export function Performance({ app }: { app: Edart }) {
   return (
     <div className="t-screen column">
       <div className="stat-row four">
-        <Stat label="Result today" note="closed trades, before fees">
+        <Stat label="Profit or loss today" note="closed trades, before fees">
           <Result cents={summary.closed > 0 ? summary.realizedCents : null} />
         </Stat>
         <Stat
-          label="Trades closed"
+          label="Trades finished"
           note={
             summary.closed + summary.unknown === 0
               ? "none yet"
@@ -57,14 +58,14 @@ export function Performance({ app }: { app: Edart }) {
         >
           {summary.closed + summary.unknown}
         </Stat>
-        <Stat label="Average hold" note="from the buy to the sell">
+        <Stat label="Average time held" note="from the buy to the sell">
           {summary.avgHoldSecs === null ? "—" : duration(summary.avgHoldSecs)}
         </Stat>
         <Stat
-          label="Balance"
+          label="Cash balance"
           note={
             first && last
-              ? `cash · ${dollars(first.cents)} at ${timeOfDay(first.t, false)}`
+              ? `it was ${dollars(first.cents)} at ${timeOfDay(first.t, false)}`
               : "not read yet"
           }
         >
@@ -111,23 +112,23 @@ export function Performance({ app }: { app: Edart }) {
         <table className="t-table">
           <thead>
             <tr>
-              <th scope="col">Sold at</th>
+              <th scope="col">Time sold</th>
               <th scope="col">Side</th>
               <th scope="col" className="n">
                 Contracts
               </th>
               <th scope="col" className="n">
-                Bought
+                Bought at
               </th>
               <th scope="col" className="n">
-                Sold
+                Sold at
               </th>
               <th scope="col" className="n">
-                Held
+                Held for
               </th>
               <th scope="col">Why it sold</th>
               <th scope="col" className="n">
-                Result
+                Profit or loss
               </th>
             </tr>
           </thead>
@@ -146,7 +147,7 @@ export function Performance({ app }: { app: Edart }) {
                 <td className="n">
                   {row.heldSecs === null ? "—" : duration(row.heldSecs)}
                 </td>
-                <td className="why">{row.why}</td>
+                <td className="why">{plain(row.why)}</td>
                 <td className="n">
                   <Result cents={row.resultCents} />
                 </td>

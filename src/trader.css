@@ -415,12 +415,9 @@
 }
 
 .focal-gap {
-  font-family: var(--t-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--t-text-2);
-  /* "▼ $12.34 below target" fits without pushing anything. */
-  min-width: 220px;
+  white-space: nowrap;
 }
 
 .focal .stat {
@@ -754,7 +751,6 @@
 }
 
 .position-detail {
-  font-family: var(--t-mono);
   font-variant-numeric: tabular-nums;
   font-size: 14px;
   color: var(--t-text-2);
@@ -808,7 +804,6 @@
 }
 
 .tl-note time {
-  font-family: var(--t-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -945,6 +940,7 @@
   border-top: 1px solid var(--t-line);
   font-size: 14px;
   color: var(--t-text-2);
+  white-space: nowrap;
 }
 
 .tl-foot-value {
@@ -1092,5 +1088,162 @@
 
   .modal-layer.docked {
     padding: 0 16px 16px;
+  }
+}
+
+/* ---- Which side is winning: the first thing to read ---------------------- */
+
+.standing {
+  box-sizing: border-box;
+  height: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 20px;
+  overflow: hidden;
+  border: 1px solid var(--t-line);
+  border-radius: 14px;
+  background: var(--t-panel);
+  color: var(--t-text-2);
+  white-space: nowrap;
+  transition:
+    color 300ms ease,
+    border-color 300ms ease,
+    background-color 300ms ease;
+}
+
+.standing.up {
+  color: var(--t-up);
+  border-color: rgba(116, 198, 144, 0.45);
+  background: rgba(116, 198, 144, 0.07);
+}
+
+.standing.down {
+  color: var(--t-down);
+  border-color: rgba(224, 138, 138, 0.45);
+  background: rgba(224, 138, 138, 0.07);
+}
+
+.standing-arrow {
+  width: 26px;
+  flex-shrink: 0;
+  font-size: 24px;
+  line-height: 1;
+  text-align: center;
+}
+
+.standing-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.standing-text strong {
+  font-weight: 700;
+}
+
+.standing-gap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.standing-gap-note {
+  /* "above target" and "below target" are the same width in monospace. */
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.market-line {
+  margin: 0;
+  min-height: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  padding: 0 4px;
+  font-size: 15px;
+  color: var(--t-text-2);
+}
+
+.market-line strong {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--t-text);
+}
+
+.t-num,
+.time-left {
+  font-variant-numeric: tabular-nums;
+}
+
+.time-left {
+  font-family: var(--t-mono);
+  color: var(--t-text);
+}
+
+/* ---- Movement: a line that slides, a dot that breathes ------------------- */
+
+.chart-now {
+  fill: #e6e9ed;
+}
+
+.chart-now-ring {
+  fill: #e6e9ed;
+  opacity: 0.14;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: now-pulse 2s ease-in-out infinite;
+}
+
+@keyframes now-pulse {
+  0%,
+  100% {
+    transform: scale(0.55);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 0.06;
+  }
+}
+
+.position-bar span {
+  transition: width 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-now-ring {
+    animation: none;
+    transform: scale(0.7);
+  }
+
+  .standing,
+  .position-bar span {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .standing {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    white-space: normal;
+  }
+
+  .standing-text {
+    font-size: 17px;
   }
 }
