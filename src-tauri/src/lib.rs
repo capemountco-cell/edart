@@ -351,6 +351,15 @@ async fn api_sell(
         .map_err(|e| e.to_string())?
 }
 
+/// Closed trades over the last `days` days from Kalshi's records (the
+/// History screen), grouped by day in the time zone `tz`.
+#[tauri::command]
+async fn api_history(app: AppHandle, days: u32, tz: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || agent::history(days, &tz, &app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Say something to the agent while it works.
 #[tauri::command]
 fn agent_say(app: AppHandle, text: String) -> Result<(), String> {
@@ -493,6 +502,7 @@ pub fn run() {
             agent_say,
             api_trade_start,
             api_sell,
+            api_history,
             agent_clear,
             // Trading rails.
             trading::trading_get,

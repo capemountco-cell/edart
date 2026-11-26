@@ -13,6 +13,7 @@ import type {
   Side,
   TradeEvent,
   TradeSnapshot,
+  TodayTrade,
 } from "./native";
 import { closedTrades, dollars, heldSide, livePrice, timeOfDay } from "./trade";
 
@@ -254,51 +255,61 @@ function heldText(secs: number): string {
   return `${minutes} minute${minutes === 1 ? "" : "s"} later`;
 }
 
+/**
+ * One of Kalshi's closed trades as a sentence: "Bet Dogecoin goes DOWN for
+ * $3.98 at 29.5¢ a share. Sold at 48¢ for $6.48, 53 seconds later." A trade
+ * held to the end says how the market ended instead of a sale.
+ */
+export function kalshiTradeLine(t: TodayTrade, i: number): PlainTrade {
+  const opened = isoSecs(t.openedAt);
+  const closed = isoSecs(t.closedAt);
+  const side = t.side === "up" ? "UP" : "DOWN";
+  const cost =
+    t.costCents ??
+    (t.contracts && t.boughtAtCents ? t.contracts * t.boughtAtCents : null);
+  const bought =
+    `Bet ${coinName(t.coin)} goes ${side}` +
+    (cost !== null ? ` for ${dollars(cost)}` : "") +
+    (t.boughtAtCents !== null
+      ? ` at ${shareCents(t.boughtAtCents)} a share`
+      : "") +
+    ".";
+  const later =
+    opened !== null && closed !== null ? `, ${heldText(closed - opened)}` : "";
+  const settled = (t.how ?? "").startsWith("settled");
+  const ended = settled
+    ? t.how === "settled-won" ||
+      (t.how === "settled" && (t.profitCents ?? 0) >= 0)
+      ? ` Held to the end and won${t.proceedsCents !== null ? ` ${dollars(t.proceedsCents)}` : ""}.`
+      : " Held to the end; the market finished on the other side."
+    : t.soldAtCents !== null
+      ? ` Sold at ${shareCents(t.soldAtCents)}${t.proceedsCents !== null ? ` for ${dollars(t.proceedsCents)}` : ""}${later}.`
+      : "";
+  return {
+    key: `k${i}-${t.ticker ?? ""}-${t.closedAt ?? ""}`,
+    time:
+      closed !== null
+        ? timeOfDay(closed, false)
+        : opened !== null
+          ? timeOfDay(opened, false)
+          : "",
+    closedAt: closed,
+    sentence: bought + ended,
+    profitCents: t.profitCents,
+  };
+}
+
 /** Today's trades and profit: Kalshi's figures when the backend sends them. */
 export function todaySummary(snapshot: TradeSnapshot | null): TodaySummary {
   const today = snapshot?.market?.today;
   if (today && today.profitCents !== null) {
     const holds: number[] = [];
-    const trades = today.trades.map((t, i) => {
+    for (const t of today.trades) {
       const opened = isoSecs(t.openedAt);
       const closed = isoSecs(t.closedAt);
       if (opened !== null && closed !== null) holds.push(closed - opened);
-      const side = t.side === "up" ? "UP" : "DOWN";
-      const cost =
-        t.costCents ??
-        (t.contracts && t.boughtAtCents ? t.contracts * t.boughtAtCents : null);
-      const bought =
-        `Bet ${coinName(t.coin)} goes ${side}` +
-        (cost !== null ? ` for ${dollars(cost)}` : "") +
-        (t.boughtAtCents !== null
-          ? ` at ${shareCents(t.boughtAtCents)} a share`
-          : "") +
-        ".";
-      const later =
-        opened !== null && closed !== null
-          ? `, ${heldText(closed - opened)}`
-          : "";
-      const ended =
-        t.how === "settled"
-          ? (t.profitCents ?? 0) >= 0
-            ? " It won when the market ended."
-            : " The market ended on the other side."
-          : t.soldAtCents !== null
-            ? ` Sold at ${shareCents(t.soldAtCents)}${t.proceedsCents !== null ? ` for ${dollars(t.proceedsCents)}` : ""}${later}.`
-            : "";
-      return {
-        key: `k${i}`,
-        time:
-          closed !== null
-            ? timeOfDay(closed, false)
-            : opened !== null
-              ? timeOfDay(opened, false)
-              : "",
-        closedAt: closed,
-        sentence: bought + ended,
-        profitCents: t.profitCents,
-      };
-    });
+    }
+    const trades = today.trades.map(kalshiTradeLine);
     holds.sort((a, b) => a - b);
     return {
       fromKalshi: true,
@@ -477,4 +488,68 @@ export function moneyTone(
     return diffCents > 0 ? "win" : "lose";
   }
   return wins === null ? "calm" : wins ? "win" : "lose";
+}
+
+/** The history's time ranges, as the picker offers them. */
+export const HISTORY_RANGES = [
+  { key: "yesterday", label: "Yesterday", days: 2 },
+  { key: "week", label: "7 days", days: 7 },
+  { key: "month", label: "30 days", days: 30 },
+  { key: "all", label: "All", days: 365 },
+] as const;
+export type HistoryRangeKey = (typeof HISTORY_RANGES)[number]["key"];
+
+/** "YYYY-MM-DD" of a moment in the Mac's own time zone. */
+export function localDate(unix: number): string {
+  const d = new Date(unix * 1000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** "Wednesday, Nov 25" (or "Today" / "Yesterday") for a "YYYY-MM-DD". */
+export function dayLabel(date: string, nowUnix: number): string {
+  if (date === localDate(nowUnix)) return "Today";
+  if (date === localDate(nowUnix - 86_400)) return "Yesterday";
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return date;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** The history's sentence: "Over the last 7 days Monemetrics lost $4.25 after fees: 7 wins, 12 losses." */
+export function historySentence(
+  rangeLabel: string,
+  totals: { profitCents: number; wins: number; losses: number; trades: number },
+): string {
+  if (totals.trades === 0) return `No trades finished ${rangeLabel}.`;
+  const verb = totals.profitCents >= 0 ? "made" : "lost";
+  const wins = `${totals.wins} win${totals.wins === 1 ? "" : "s"}`;
+  const losses = `${totals.losses} loss${totals.losses === 1 ? "" : "es"}`;
+  return `${rangeLabel.charAt(0).toUpperCase()}${rangeLabel.slice(1)} Monemetrics ${verb} ${dollars(Math.abs(totals.profitCents))} after fees: ${wins}, ${losses}.`;
+}
+
+/** "3am–9am" in the Mac's own time zone for the morning no-buy rule (6am–12pm Eastern). */
+export function morningPauseLocal(nowUnix: number): string {
+  const hourIn = (tz: string) =>
+    Number(
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        hour: "numeric",
+        hourCycle: "h23",
+      }).format(new Date(nowUnix * 1000)),
+    ) % 24;
+  const local = new Date(nowUnix * 1000).getHours();
+  const offset = (local - hourIn("America/New_York") + 24) % 24;
+  const fmt = (h: number) => {
+    const hh = (h + 24) % 24;
+    return `${hh % 12 === 0 ? 12 : hh % 12}${hh < 12 ? "am" : "pm"}`;
+  };
+  const zone =
+    new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+      .formatToParts(new Date(nowUnix * 1000))
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  return `${fmt(6 + offset)}–${fmt(12 + offset)}${zone ? ` ${zone}` : ""}`;
 }

@@ -177,3 +177,86 @@ describe("the tag above the headline", () => {
     expect(moneyBadge(null, null)).toBe("Right at the line");
   });
 });
+
+describe("the history screen's words", () => {
+  it("says the result of a range in one sentence", async () => {
+    const { historySentence } = await import("./plain");
+    expect(
+      historySentence("over the last 7 days", {
+        profitCents: -425,
+        wins: 7,
+        losses: 12,
+        trades: 19,
+      }),
+    ).toBe(
+      "Over the last 7 days Monemetrics lost $4.25 after fees: 7 wins, 12 losses.",
+    );
+    expect(
+      historySentence("yesterday", {
+        profitCents: 206,
+        wins: 1,
+        losses: 0,
+        trades: 1,
+      }),
+    ).toBe("Yesterday Monemetrics made $2.06 after fees: 1 win, 0 losses.");
+    expect(
+      historySentence("yesterday", {
+        profitCents: 0,
+        wins: 0,
+        losses: 0,
+        trades: 0,
+      }),
+    ).toBe("No trades finished yesterday.");
+  });
+
+  it("names days plainly and tells a trade held to the end from a sale", async () => {
+    const { dayLabel, kalshiTradeLine, localDate } = await import("./plain");
+    const now = Date.parse("2026-11-26T20:00:00") / 1000;
+    expect(dayLabel(localDate(now), now)).toBe("Today");
+    expect(dayLabel(localDate(now - 86_400), now)).toBe("Yesterday");
+    expect(dayLabel("2026-11-20", now)).toMatch(/Friday, Nov 20/);
+    const base = {
+      coin: "XRP",
+      ticker: "KXXRP15M-26NOV251815-15",
+      side: "up",
+      contracts: 12.83,
+      boughtAtCents: 12,
+      costCents: 163,
+      feesCents: 9,
+      openedAt: "2026-11-25T23:04:43Z",
+      closedAt: "2026-11-25T23:15:04Z",
+    };
+    const lost = kalshiTradeLine(
+      {
+        ...base,
+        soldAtCents: 0,
+        proceedsCents: 0,
+        profitCents: -163,
+        how: "settled-lost",
+      },
+      0,
+    );
+    expect(lost.sentence).toBe(
+      "Bet XRP goes UP for $1.63 at 12¢ a share. Held to the end; the market finished on the other side.",
+    );
+    const won = kalshiTradeLine(
+      {
+        ...base,
+        soldAtCents: 100,
+        proceedsCents: 1283,
+        profitCents: 1111,
+        how: "settled-won",
+      },
+      1,
+    );
+    expect(won.sentence).toMatch(/Held to the end and won \$12\.83\.$/);
+  });
+
+  it("puts the morning pause in the Mac's own time", async () => {
+    const { morningPauseLocal } = await import("./plain");
+    // The test machine's zone decides the words; Eastern itself gives 6am–12pm.
+    expect(
+      morningPauseLocal(Date.parse("2026-11-26T15:00:00Z") / 1000),
+    ).toMatch(/^\d+(am|pm)–\d+(am|pm)/);
+  });
+});

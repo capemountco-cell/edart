@@ -8,7 +8,7 @@ import { useEdart, useNarrow } from "./lib/useEdart";
 import { Connectors } from "./screens/Connectors";
 import { Control, StatusPill } from "./screens/Control";
 import { Now } from "./screens/Now";
-import { Performance } from "./screens/Performance";
+import { History } from "./screens/History";
 import { Phones } from "./screens/Phones";
 import { Preferences } from "./screens/Preferences";
 import { Setup } from "./screens/Setup";
@@ -17,7 +17,7 @@ import { Trading } from "./screens/Trading";
 
 /**
  * The screens. The first five are trading ("history" is the old
- * Performance table, "trading" is Limits, reached from Settings,
+ * table, now every trade by day from Kalshi; "trading" is Limits, reached from Settings,
  * "preferences" is Settings); the rest are the iPhone tools.
  */
 export type Route =
@@ -90,8 +90,8 @@ export function App() {
           </p>
         )}
         {route === "now" && <Now app={app} go={setRoute} />}
-        {route === "today" && <Today app={app} />}
-        {route === "history" && <Performance app={app} />}
+        {route === "today" && <Today app={app} go={setRoute} />}
+        {route === "history" && <History app={app} />}
         {route === "trading" && (
           <Trading app={app} go={setRoute} part="limits" />
         )}

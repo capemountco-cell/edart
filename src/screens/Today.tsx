@@ -1,6 +1,7 @@
 import { BalanceChart } from "../components/plainCharts";
 import { shortHold, signed, todaySentence, todaySummary } from "../lib/plain";
 import { dollars, timeOfDay } from "../lib/trade";
+import type { Route } from "../App";
 import type { Edart } from "../lib/useEdart";
 
 /**
@@ -8,7 +9,13 @@ import type { Edart } from "../lib/useEdart";
  * stock chart, and every trade as a sentence. Kalshi's own numbers when
  * the backend sends them, so it always matches the Kalshi balance.
  */
-export function Today({ app }: { app: Edart }) {
+export function Today({
+  app,
+  go,
+}: {
+  app: Edart;
+  go?: (route: Route) => void;
+}) {
   const snap = app.trade;
   const summary = todaySummary(snap);
   const cash =
@@ -155,7 +162,18 @@ export function Today({ app }: { app: Edart }) {
       </section>
 
       <section aria-label="Every trade today" className="mm-card mm-trades">
-        <h2 className="mm-h2">Every trade today, newest first</h2>
+        <div className="mm-price-row">
+          <h2 className="mm-h2">Every trade today, newest first</h2>
+          {go && (
+            <button
+              type="button"
+              className="mm-strip-link"
+              onClick={() => go("history")}
+            >
+              See earlier days
+            </button>
+          )}
+        </div>
         {summary.trades.length === 0 && (
           <p className="mm-sub">No trades have finished yet today.</p>
         )}
