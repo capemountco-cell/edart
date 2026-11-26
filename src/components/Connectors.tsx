@@ -1,5 +1,5 @@
 /**
- * The Connectors card: how AI tools reach the iPhone through Edart.
+ * The Connectors card: how AI tools reach the iPhone through Monemetrics.
  *
  * Shows whether the local MCP server is listening, lets the user turn it
  * off, and hands each AI tool the exact text it needs. Mount it with the

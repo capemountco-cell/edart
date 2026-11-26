@@ -1,10 +1,10 @@
-//! Keeping the Mac awake while Edart trades, and the menu bar's words.
+//! Keeping the Mac awake while Monemetrics trades, and the menu bar's words.
 //!
-//! A trading run stops when the Mac sleeps, so Edart can hold the Mac
+//! A trading run stops when the Mac sleeps, so Monemetrics can hold the Mac
 //! awake the way a menu bar "caffeine" app does: `caffeinate` for the
 //! system (and optionally the display), and `pmset disablesleep` for a
 //! closed lid, which needs an administrator's password and stays set even
-//! if Edart crashes. This module holds the rules; the shell runs the
+//! if Monemetrics crashes. This module holds the rules; the shell runs the
 //! commands.
 
 use serde::{Deserialize, Serialize};
@@ -73,14 +73,14 @@ pub struct AwakeState {
     /// The mode the user picked; none until they pick one.
     #[serde(default)]
     pub mode: Option<AwakeMode>,
-    /// Sleep is turned off system-wide (`pmset disablesleep 1`) by Edart.
+    /// Sleep is turned off system-wide (`pmset disablesleep 1`) by Monemetrics.
     #[serde(default)]
     pub lid_sleep_disabled: bool,
-    /// Edart is running. Set at launch and cleared at a clean quit, so a
+    /// Monemetrics is running. Set at launch and cleared at a clean quit, so a
     /// launch that finds it set knows the last session ended uncleanly.
     #[serde(default)]
     pub session_open: bool,
-    /// Open Edart when the user logs in. None: never chosen (on).
+    /// Open Monemetrics when the user logs in. None: never chosen (on).
     #[serde(default)]
     pub start_at_login: Option<bool>,
 }
@@ -183,7 +183,7 @@ impl AwakeState {
 /// The text next to the icon in the menu bar: today's profit.
 pub fn profit_title(realized_cents: Option<f64>) -> String {
     match realized_cents.filter(|c| c.is_finite()) {
-        None => "Edart".into(),
+        None => "Monemetrics".into(),
         Some(c) if c >= 0.0 => format!("▲ ${:.2}", c / 100.0),
         Some(c) => format!("▼ ${:.2}", -c / 100.0),
     }
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn the_menu_bar_shows_todays_profit() {
-        assert_eq!(profit_title(None), "Edart");
+        assert_eq!(profit_title(None), "Monemetrics");
         assert_eq!(profit_title(Some(123.0)), "▲ $1.23");
         assert_eq!(profit_title(Some(0.0)), "▲ $0.00");
         assert_eq!(profit_title(Some(-40.4)), "▼ $0.40");

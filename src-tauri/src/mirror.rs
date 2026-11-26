@@ -321,7 +321,7 @@ fn on_frame(sample: &CMSampleBuffer) {
     };
     if CVPixelBufferGetPixelFormatType(&buffer) != kCVPixelFormatType_32BGRA {
         set_error(Some(
-            "the iPhone sent frames in a format Edart doesn’t read".into(),
+            "the iPhone sent frames in a format Monemetrics doesn’t read".into(),
         ));
         return;
     }
@@ -408,7 +408,7 @@ impl Capture {
                 .map_err(|e| e.localizedDescription().to_string())?;
             let session = AVCaptureSession::new();
             if !session.canAddInput(&input) {
-                return Err("macOS won’t let Edart capture this iPhone".into());
+                return Err("macOS won’t let Monemetrics capture this iPhone".into());
             }
             session.addInput(&input);
 
@@ -429,7 +429,7 @@ impl Capture {
                 Some(&queue),
             );
             if !session.canAddOutput(&output) {
-                return Err("macOS won’t let Edart read frames from this iPhone".into());
+                return Err("macOS won’t let Monemetrics read frames from this iPhone".into());
             }
             session.addOutput(&output);
             session.startRunning();

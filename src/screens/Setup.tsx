@@ -103,8 +103,8 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
           your iPhone<span className="dim">.</span>
         </h1>
         <p className="lede">
-          Edart watches the screen over a USB cable and taps through Bluetooth.
-          Nothing is installed on the iPhone.
+          Monemetrics watches the screen over a USB cable and taps through
+          Bluetooth. Nothing is installed on the iPhone.
         </p>
       </header>
 
@@ -150,13 +150,15 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
           state={bluetoothState}
           kicker="Step 2 · Bluetooth access"
           title={
-            btOn ? "Edart is a Bluetooth mouse and keyboard" : btCopy.title
+            btOn
+              ? "Monemetrics is a Bluetooth mouse and keyboard"
+              : btCopy.title
           }
           detail={
             btOn
               ? `Your iPhone lists it as “${mac}”.`
               : btPhase === "notStarted"
-                ? "Edart taps and types on the iPhone as a Bluetooth mouse and keyboard. macOS asks for Bluetooth access once."
+                ? "Monemetrics taps and types on the iPhone as a Bluetooth mouse and keyboard. macOS asks for Bluetooth access once."
                 : btCopy.detail
           }
           error={btPhase === "broken" ? app.bluetooth?.error : null}
@@ -190,7 +192,7 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
           title={paired ? "iPhone paired" : "Turn on AssistiveTouch and pair"}
           detail={
             paired
-              ? "Edart can tap, swipe and type on your iPhone."
+              ? "Monemetrics can tap, swipe and type on your iPhone."
               : `Open Bluetooth settings on this Mac and leave them open. On the iPhone: Settings › Accessibility › Touch › AssistiveTouch, switch it on, then Devices › Bluetooth Devices and tap “${mac}”. Accept Pair on both.`
           }
         >
@@ -327,9 +329,9 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
             macOS quietly refuses the iPhone’s request.
           </li>
           <li>
-            The iPhone shows this Mac’s name, not “Edart”, and pairing from
-            Settings › Bluetooth on the iPhone won’t work: use AssistiveTouch ›
-            Devices.
+            The iPhone shows this Mac’s name, not “Monemetrics”, and pairing
+            from Settings › Bluetooth on the iPhone won’t work: use
+            AssistiveTouch › Devices.
           </li>
           <li>
             If it already says Connected but nothing happens, tap ⓘ › Forget
@@ -337,9 +339,9 @@ export function Setup({ app, go }: { app: Edart; go: (route: Route) => void }) {
           </li>
           <li>
             If the iPhone and this Mac share an Apple Account, the iPhone may
-            hold an old copy of Edart after you update it. Edart refreshes it by
-            itself; if it still won’t connect, forget the device on both sides
-            and pair again.
+            hold an old copy of Monemetrics after you update it. Monemetrics
+            refreshes it by itself; if it still won’t connect, forget the device
+            on both sides and pair again.
           </li>
         </ul>
         <div className="button-row">

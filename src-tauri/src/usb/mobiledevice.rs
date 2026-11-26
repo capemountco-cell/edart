@@ -267,7 +267,7 @@ impl Phone {
         let mut body = vec![0u8; lockdown::reply_len(header)?];
         self.read_exact(connection, &mut body)?;
         let plist = sys::plist_dictionary(&body)
-            .ok_or("The iPhone's Developer Mode service sent a reply Edart cannot read.")?;
+            .ok_or("The iPhone's Developer Mode service sent a reply Monemetrics cannot read.")?;
         Ok(AmfiReply {
             success: sys::cf_to_bool(sys::dictionary_get(&plist, "success")),
             error: sys::cf_to_string(sys::dictionary_get(&plist, "Error")),

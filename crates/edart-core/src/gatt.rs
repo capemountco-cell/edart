@@ -1,7 +1,7 @@
 //! The Bluetooth GATT database that makes the Mac look like a keyboard and
 //! mouse (HID over GATT), written as plain data.
 //!
-//! Everything that decides whether an iPhone accepts Edart is a static fact
+//! Everything that decides whether an iPhone accepts Monemetrics is a static fact
 //! about this table, so it is asserted here, without Bluetooth hardware. The
 //! macOS layer only turns it into CoreBluetooth objects.
 //!
@@ -68,13 +68,13 @@ pub const REPORT_TYPE_OUTPUT: u8 = 2;
 pub const HID_INFORMATION: [u8; 4] = [0x11, 0x01, 0x00, 0x02];
 /// Vendor ID source 2 (USB), vendor 0xFFFF, product 0x0001, version 0x0001.
 pub const PNP_ID: [u8; 7] = [0x02, 0xFF, 0xFF, 0x00, 0x01, 0x00, 0x01];
-pub const MANUFACTURER: &str = "Edart";
+pub const MANUFACTURER: &str = "Monemetrics";
 
 /// Service Changed value: "everything from handle 0x0010 to the end".
 pub const SERVICE_CHANGED_ALL: [u8; 4] = [0x10, 0x00, 0xFF, 0xFF];
 
 /// The name the iPhone shows in its Bluetooth device list.
-pub const ADVERTISED_NAME: &str = "Edart";
+pub const ADVERTISED_NAME: &str = "Monemetrics";
 
 /// How the macOS layer answers a read of a characteristic.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,8 +132,8 @@ fn input_report(id: u8) -> CharSpec {
 
 /// A Database Hash for this launch, made from `seed`. A phone that
 /// supports GATT caching compares it with the one it remembers; a new
-/// value tells it that its copy of Edart's services is out of date, as it
-/// is after Edart is reinstalled.
+/// value tells it that its copy of Monemetrics's services is out of date, as it
+/// is after Monemetrics is reinstalled.
 pub fn database_hash(seed: u128) -> [u8; 16] {
     // Spread the seed so nearby seeds give unrelated hashes (splitmix64).
     let mix = |mut z: u64| {
@@ -189,7 +189,7 @@ pub fn services(db_hash: [u8; 16]) -> Vec<ServiceSpec> {
                     properties: PROP_READ,
                     permissions: PERM_READ,
                     // Served on request so the first, unencrypted read shows
-                    // up in the log: proof the phone reached Edart before
+                    // up in the log: proof the phone reached Monemetrics before
                     // any pairing.
                     value: Value::Dynamic(HID_INFORMATION.to_vec()),
                     report: None,

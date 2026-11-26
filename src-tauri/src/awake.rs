@@ -1,4 +1,4 @@
-//! Keeping the Mac awake while Edart trades, and the login item.
+//! Keeping the Mac awake while Monemetrics trades, and the login item.
 //!
 //! `edart_core::awake` holds the rules; this file runs `caffeinate`,
 //! `pmset` (through an administrator prompt) and `osascript`, and keeps
@@ -13,8 +13,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 static STATE: Mutex<Option<AwakeState>> = Mutex::new(None);
-/// The `caffeinate` holding the Mac awake, if any. It also watches Edart's
-/// process (`-w`), so it ends when Edart does, however Edart ends.
+/// The `caffeinate` holding the Mac awake, if any. It also watches Monemetrics's
+/// process (`-w`), so it ends when Monemetrics does, however Monemetrics ends.
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);
 
 const LOGIN_LABEL: &str = "com.capemountco.edart.login";
@@ -108,7 +108,7 @@ fn ask_keep_lid() -> bool {
         return true;
     }
     let script = "display dialog \"Your Mac is still set to stay awake even with the lid closed. \
-Do you want to keep it awake, or restore normal sleep?\" with title \"Edart did not quit cleanly last time\" \
+Do you want to keep it awake, or restore normal sleep?\" with title \"Monemetrics did not quit cleanly last time\" \
 buttons {\"Restore Normal Sleep\", \"Keep Awake\"} default button \"Keep Awake\" with icon caution";
     Command::new("/usr/bin/osascript")
         .arg("-e")

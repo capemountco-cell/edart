@@ -2,7 +2,7 @@ import type { MirrorPhase, Phase, UsbPhase } from "./native";
 
 /**
  * Headline copy for each phase. The phase itself is decided in Rust.
- * `mac` is the Mac's computer name: the iPhone lists Edart under it.
+ * `mac` is the Mac's computer name: the iPhone lists Monemetrics under it.
  */
 export function phaseCopy(
   phase: Phase,
@@ -16,7 +16,7 @@ export function phaseCopy(
       };
     case "notStarted":
       return {
-        title: "Bluetooth is off in Edart",
+        title: "Bluetooth is off in Monemetrics",
         detail:
           "Turn it on so your iPhone can find this Mac. macOS will ask for permission once.",
       };
@@ -24,7 +24,7 @@ export function phaseCopy(
       return {
         title: "Allow Bluetooth",
         detail:
-          "Open System Settings › Privacy & Security › Bluetooth and switch Edart on.",
+          "Open System Settings › Privacy & Security › Bluetooth and switch Monemetrics on.",
       };
     case "bluetoothOff":
       return {
@@ -40,7 +40,7 @@ export function phaseCopy(
       return {
         title: "macOS refused the mouse service",
         detail:
-          "Your iPhone can’t use Edart as a mouse. Quit and reopen Edart, then try again.",
+          "Your iPhone can’t use Monemetrics as a mouse. Quit and reopen Monemetrics, then try again.",
       };
     case "waitingForPhone":
       return {
@@ -51,24 +51,24 @@ export function phaseCopy(
       return {
         title: "Almost there: pairing didn’t finish",
         detail:
-          "Your iPhone found Edart, but the secure pairing didn’t complete. This usually means old pairing leftovers. Forget the device on both sides: on this Mac in System Settings › Bluetooth (leave that window open), and on the iPhone in AssistiveTouch › Devices › Bluetooth Devices › ⓘ › Forget This Device. Turn the iPhone’s Bluetooth off and on, press Restart Bluetooth here, then tap the Mac’s name on the iPhone and accept Pair on both.",
+          "Your iPhone found Monemetrics, but the secure pairing didn’t complete. This usually means old pairing leftovers. Forget the device on both sides: on this Mac in System Settings › Bluetooth (leave that window open), and on the iPhone in AssistiveTouch › Devices › Bluetooth Devices › ⓘ › Forget This Device. Turn the iPhone’s Bluetooth off and on, press Restart Bluetooth here, then tap the Mac’s name on the iPhone and accept Pair on both.",
       };
     case "refreshing":
       return {
-        title: "Refreshing your iPhone’s copy of Edart",
+        title: "Refreshing your iPhone’s copy of Monemetrics",
         detail:
-          "Your iPhone found Edart but is still using an old setup from before Edart was reinstalled. Edart has told it to look again; this usually takes a few seconds. If nothing changes within a minute, turn the iPhone’s Bluetooth off and on.",
+          "Your iPhone found Monemetrics but is still using an old setup from before Monemetrics was reinstalled. Monemetrics has told it to look again; this usually takes a few seconds. If nothing changes within a minute, turn the iPhone’s Bluetooth off and on.",
       };
     case "connected":
       return {
         title: "iPhone connected",
-        detail: "Edart can tap, swipe and type on your iPhone.",
+        detail: "Monemetrics can tap, swipe and type on your iPhone.",
       };
     case "paused":
       return {
         title: "Paused",
         detail:
-          "Edart has let go of your iPhone: no pointer, no taps. The pairing is kept. Press Resume to take control again.",
+          "Monemetrics has let go of your iPhone: no pointer, no taps. The pairing is kept. Press Resume to take control again.",
       };
   }
 }
@@ -88,7 +88,7 @@ export function usbPhaseCopy(
       return {
         title: "This Mac can’t talk to iPhones",
         detail:
-          "macOS’s device framework didn’t load. Update macOS, then reopen Edart.",
+          "macOS’s device framework didn’t load. Update macOS, then reopen Monemetrics.",
       };
     case "noDevice":
       return {
@@ -121,7 +121,7 @@ export function usbPhaseCopy(
     case "developerModeOff":
       return {
         title: "Turn on Developer Mode",
-        detail: `${phone} only accepts touches from a Mac in Developer Mode. Edart can switch it on; the iPhone restarts once.`,
+        detail: `${phone} only accepts touches from a Mac in Developer Mode. Monemetrics can switch it on; the iPhone restarts once.`,
       };
     case "developerModeManual":
       return {
@@ -139,7 +139,7 @@ export function usbPhaseCopy(
       return {
         title: "Install Xcode",
         detail:
-          "Edart reaches the iPhone through Xcode’s device service. Install Xcode from the App Store, open it once, then come back.",
+          "Monemetrics reaches the iPhone through Xcode’s device service. Install Xcode from the App Store, open it once, then come back.",
       };
     case "notPrepared":
       return {
@@ -166,7 +166,7 @@ export function usbPhaseCopy(
     case "ready":
       return {
         title: "iPhone connected",
-        detail: `Edart can tap, swipe and type on ${phone} over USB.`,
+        detail: `Monemetrics can tap, swipe and type on ${phone} over USB.`,
       };
   }
 }
@@ -232,13 +232,13 @@ export function mirrorCopy(phase: MirrorPhase): {
       return {
         title: "Allow Camera access",
         detail:
-          "macOS is asking. It lists an iPhone on a cable as a camera; Edart doesn’t use this Mac’s own camera.",
+          "macOS is asking. It lists an iPhone on a cable as a camera; Monemetrics doesn’t use this Mac’s own camera.",
       };
     case "denied":
       return {
         title: "Camera access is off",
         detail:
-          "Open System Settings › Privacy & Security › Camera and switch Edart on, then reopen Edart.",
+          "Open System Settings › Privacy & Security › Camera and switch Monemetrics on, then reopen Monemetrics.",
       };
     case "noDevice":
       return {

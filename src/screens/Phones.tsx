@@ -5,7 +5,7 @@ import type { Edart } from "../lib/useEdart";
 import type { Route } from "../App";
 import { PauseButton, StatusPill } from "./Control";
 
-/** The iPhone Edart can see and control, and how it is linked. */
+/** The iPhone Monemetrics can see and control, and how it is linked. */
 export function Phones({
   app,
   go,
@@ -32,7 +32,7 @@ export function Phones({
         <h1>
           Phones<span className="dim">.</span>
         </h1>
-        <p className="lede">The iPhone Edart can see and control.</p>
+        <p className="lede">The iPhone Monemetrics can see and control.</p>
       </header>
 
       <section aria-labelledby="connected-title" className="group">

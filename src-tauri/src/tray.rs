@@ -1,5 +1,5 @@
 //! The menu bar item: today's profit next to the icon, and a menu to keep
-//! the Mac awake, start or stop trading, and open or quit Edart.
+//! the Mac awake, start or stop trading, and open or quit Monemetrics.
 
 use std::sync::Mutex;
 
@@ -25,12 +25,11 @@ static LAST: Mutex<Option<Shown>> = Mutex::new(None);
 
 fn shown(app: &AppHandle) -> Shown {
     let snap = crate::tradeview::snapshot(app);
-    let closed = snap.summary.closed;
-    let realized = snap.summary.realized_cents;
+    let (profit, closed) = snap.profit_today();
     let awake = crate::awake::state(app);
     Shown {
-        title: awake::profit_title((closed > 0).then_some(realized)),
-        today: awake::today_line(realized, closed),
+        title: awake::profit_title(profit),
+        today: awake::today_line(profit.unwrap_or(0.0), closed),
         balance: awake::balance_line(snap.balances.last().map(|b| b.cents)),
         running: crate::agent::status().running,
         mode: awake.current(),
@@ -81,8 +80,8 @@ fn menu(app: &AppHandle, s: &Shown) -> tauri::Result<Menu<tauri::Wry>> {
         .collect::<tauri::Result<Vec<_>>>()?;
     let login =
         CheckMenuItem::with_id(app, "login", "Start at Login", true, s.login, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open Edart", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Edart", true, Some("CmdOrCtrl+Q"))?;
+    let open = MenuItem::with_id(app, "open", "Open Monemetrics", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Monemetrics", true, Some("CmdOrCtrl+Q"))?;
     let sep = || PredefinedMenuItem::separator(app);
     let (s1, s2, s3, s4, s5) = (sep()?, sep()?, sep()?, sep()?, sep()?);
     Menu::with_items(
@@ -107,7 +106,7 @@ fn mode_for(id: &str) -> Option<AwakeMode> {
     AwakeMode::ALL.into_iter().find(|m| mode_id(*m) == id)
 }
 
-/// Show the main window and bring Edart to the front.
+/// Show the main window and bring Monemetrics to the front.
 pub fn show_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -154,7 +153,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let menu = menu(app, &s)?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .title(&s.title)
-        .tooltip("Edart")
+        .tooltip("Monemetrics")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| on_menu(app, event.id.as_ref()));

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { CheckIcon } from "../components/icons";
+import type { Route } from "../App";
 import { KeepAwake } from "../components/KeepAwake";
 import { Switch } from "../components/Switch";
 import {
@@ -12,7 +13,13 @@ import {
 import { errorText, type Edart } from "../lib/useEdart";
 
 /** The AI token and, for testing, the address of the AI service. */
-export function Preferences({ app }: { app: Edart }) {
+export function Preferences({
+  app,
+  go,
+}: {
+  app: Edart;
+  go?: (route: Route) => void;
+}) {
   const settings = app.settings;
   const [token, setToken] = useState("");
   const [address, setAddress] = useState<string | null>(null);
@@ -107,6 +114,33 @@ export function Preferences({ app }: { app: Edart }) {
         </p>
       </header>
 
+      {go && (
+        <section className="group" aria-labelledby="limits-title">
+          <h2 id="limits-title" className="eyebrow">
+            Trading limits
+          </h2>
+          <div className="card list">
+            <div className="list-row wrap">
+              <div className="row-text">
+                <strong>Limits</strong>
+                <span>
+                  How much Monemetrics may bet on one trade and spend in a day.
+                </span>
+              </div>
+              <div className="row-controls end">
+                <button
+                  type="button"
+                  className="secondary small"
+                  onClick={() => go("trading")}
+                >
+                  Open
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       <KeepAwake demo={app.demo} />
 
       <section className="group" aria-labelledby="ai-title">
@@ -122,7 +156,7 @@ export function Preferences({ app }: { app: Edart }) {
               <span>
                 {tokenSet
                   ? "A token is saved. Paste a new one to replace it."
-                  : "Paste the token you chose for the Edart AI service."}
+                  : "Paste the token you chose for the Monemetrics AI service."}
               </span>
             </div>
             <div className="row-controls">

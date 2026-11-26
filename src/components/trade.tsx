@@ -133,8 +133,8 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
     case "idle":
       return {
         tag: "NOT RUNNING",
-        head: "Edart is not trading",
-        sub: "Edart starts trading by itself when it opens, and again after the Mac wakes. You pressed Stop, or no token is saved yet: press Start API trading to go on.",
+        head: "Monemetrics is not trading",
+        sub: "Monemetrics starts trading by itself when it opens, and again after the Mac wakes. You pressed Stop, or no token is saved yet: press Start API trading to go on.",
         figure: figure("Signal", null),
       };
     case "buy":
@@ -160,7 +160,7 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
       return {
         tag: "SELL SIGNAL",
         head: "Sell",
-        sub: ["Edart sells without asking you", note]
+        sub: ["Monemetrics sells without asking you", note]
           .filter(Boolean)
           .join(" · "),
         figure: figure(`${name} sells now for`, bid),
@@ -176,7 +176,7 @@ function slotText(signal: CurrentSignal, market: MarketState | null) {
       return {
         tag: "WATCHING",
         head: "No trade right now",
-        sub: note || "Edart looks at the market about once a second.",
+        sub: note || "Monemetrics looks at the market about once a second.",
         figure: figure("UP costs now", market?.upAsk ?? null),
       };
   }

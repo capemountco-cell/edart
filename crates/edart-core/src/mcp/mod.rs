@@ -1,5 +1,5 @@
 //! The MCP connector: lets Claude, Cursor and other MCP clients see and
-//! control the iPhone through Edart.
+//! control the iPhone through Monemetrics.
 //!
 //! - [`server`]: the Model Context Protocol itself (JSON-RPC 2.0 in, JSON-RPC
 //!   out), generic over a [`Phone`].

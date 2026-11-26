@@ -13,17 +13,17 @@
  * Text is 13px or larger; every control is at least 44px tall.
  */
 :root {
-  --t-ground: #0a0c0f;
-  --t-panel: #0e1115;
-  --t-line: #1b2027;
-  --t-line-2: #2a313b;
-  /* On the ground: 15.6, 8.6 and 6.3 to 1. */
-  --t-text: #e6e9ed;
-  --t-text-2: #a7b0be;
-  --t-text-3: #8b95a5;
-  --t-up: #74c690;
-  --t-down: #e08a8a;
-  --t-signal: #e6c453;
+  --t-ground: #f7f6f3;
+  --t-panel: #ffffff;
+  --t-line: #e4e2dc;
+  --t-line-2: #c9c6be;
+  /* On the ground: 16, 9.4 and 6 to 1. */
+  --t-text: #16181d;
+  --t-text-2: #3f4350;
+  --t-text-3: #5b6070;
+  --t-up: #137a3f;
+  --t-down: #b42318;
+  --t-signal: #b54708;
   --t-mono:
     ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 }
@@ -76,7 +76,7 @@
 }
 
 .t-nav-link[aria-current="page"] {
-  background: #171b21;
+  background: #ebe9e4;
   color: var(--t-text);
 }
 
@@ -411,7 +411,7 @@
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: #fff;
+  color: var(--t-text);
 }
 
 .focal-gap {
@@ -637,7 +637,7 @@
 }
 
 .chart-band {
-  fill: rgba(255, 255, 255, 0.028);
+  fill: rgba(22, 24, 29, 0.035);
 }
 
 .chart-line {
@@ -763,7 +763,7 @@
   flex-shrink: 0;
   height: 4px;
   border-radius: 999px;
-  background: #1b2027;
+  background: #e4e2dc;
   overflow: hidden;
 }
 
@@ -916,7 +916,7 @@
 
 .tl-new-button,
 .tl-new-button:hover {
-  background: #171b21;
+  background: #ebe9e4;
 }
 
 .tl-list.scroll {

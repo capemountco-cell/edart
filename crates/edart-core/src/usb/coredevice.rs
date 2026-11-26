@@ -2,7 +2,7 @@
 //! (`com.apple.CoreDevice.CoreDeviceService`, part of Xcode), which holds
 //! the connection to the phone and hands out a connected socket per service.
 //!
-//! Edart asks it the way `devicectl` does, instead of opening its own
+//! Monemetrics asks it the way `devicectl` does, instead of opening its own
 //! tunnel: a second tunnel peer displaces macOS's, and Xcode then loses the
 //! phone until it is replugged. The sequence is check in, take a usage
 //! assertion, then ask for a socket.
@@ -91,7 +91,7 @@ pub fn action_request(
 pub fn assertion_input() -> XpcValue {
     let state = |id: &str| XpcValue::dict([("identifier", XpcValue::string(id))]);
     XpcValue::dict([
-        ("reason", XpcValue::string("Edart")),
+        ("reason", XpcValue::string("Monemetrics")),
         (
             "requirements",
             XpcValue::dict([

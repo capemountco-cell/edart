@@ -148,10 +148,10 @@ fn ask<T>(command: impl FnOnce(Sender<Result<T, String>>) -> Command) -> Result<
     let (reply, answer) = mpsc::channel();
     worker()
         .send(command(reply))
-        .map_err(|_| "The USB thread has stopped. Quit and reopen Edart.".to_string())?;
-    answer
-        .recv()
-        .map_err(|_| "The USB thread stopped while working. Quit and reopen Edart.".to_string())?
+        .map_err(|_| "The USB thread has stopped. Quit and reopen Monemetrics.".to_string())?;
+    answer.recv().map_err(|_| {
+        "The USB thread stopped while working. Quit and reopen Monemetrics.".to_string()
+    })?
 }
 
 /// Ask the iPhone to turn Developer Mode on. Blocks until it answers.
@@ -173,7 +173,7 @@ pub fn perform(steps: Vec<UsbStep>) -> Result<(), String> {
 #[derive(Default)]
 struct Worker {
     session: Option<Session>,
-    /// The phone Edart already asked to trust this Mac, so it asks once.
+    /// The phone Monemetrics already asked to trust this Mac, so it asks once.
     asked_to_trust: Option<String>,
     /// The phone went away after Developer Mode was armed: it restarted.
     restarted: bool,

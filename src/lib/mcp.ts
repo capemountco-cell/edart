@@ -63,7 +63,7 @@ export const mcpSetEnabled = (enabled: boolean) =>
 export const MCP_DEFAULT_PORT = 7391;
 /** Where the app is once it has been dragged to Applications. */
 export const MCP_DEFAULT_BINARY =
-  "/Applications/Edart.app/Contents/MacOS/edart";
+  "/Applications/Monemetrics.app/Contents/MacOS/edart";
 
 /** The address to show: the live one, else the usual one. */
 export function mcpUrl(status: McpStatus | null): string {

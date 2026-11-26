@@ -8,7 +8,7 @@
       touches Bluetooth if this description is missing.
     -->
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>Edart acts as a Bluetooth mouse and keyboard so you and your AI agent can tap and type on your iPhone.</string>
+    <string>Monemetrics acts as a Bluetooth mouse and keyboard so you and your AI agent can tap and type on your iPhone.</string>
 
     <!--
       Screen mirroring. macOS lists a USB-connected iPhone as a camera whose
@@ -17,6 +17,6 @@
       camera if this description is missing.
     -->
     <key>NSCameraUsageDescription</key>
-    <string>Edart shows your iPhone’s screen. macOS lists an iPhone on a USB cable as a camera, so it asks for Camera access. Edart does not use this Mac’s own camera.</string>
+    <string>Monemetrics shows your iPhone’s screen. macOS lists an iPhone on a USB cable as a camera, so it asks for Camera access. Monemetrics does not use this Mac’s own camera.</string>
 </dict>
 </plist>

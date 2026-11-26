@@ -1,9 +1,9 @@
-//! An API trading run: Edart asks the backend's trading step
+//! An API trading run: Monemetrics asks the backend's trading step
 //! (`POST /api/kalshi/tick`) about once a second. The backend reads Kalshi
 //! and the exchanges, runs the pricing model and, when allowed, places the
 //! order through Kalshi's API: no screenshots, no iPhone.
 //!
-//! This module holds what Edart sends and gets back, and the rules for
+//! This module holds what Monemetrics sends and gets back, and the rules for
 //! asking the user before a buy. The network loop lives in the app.
 
 use serde::{Deserialize, Serialize};
@@ -81,7 +81,7 @@ impl Order {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Placed {
     #[serde(default)]
@@ -110,6 +110,77 @@ pub struct Position {
     pub side: String,
     pub contracts: f64,
     pub entry_cents: Option<f64>,
+    /// What the position cost, fees included (cents).
+    pub cost_cents: Option<f64>,
+    /// What selling it now would bring (cents).
+    pub worth_cents: Option<f64>,
+    /// What it pays if the market ends on its side (cents).
+    pub if_win_cents: Option<f64>,
+    pub coin: Option<String>,
+    pub ticker: Option<String>,
+}
+
+/// One closed trade of today, from Kalshi's own records, fees included.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TodayTrade {
+    pub coin: Option<String>,
+    pub ticker: Option<String>,
+    /// "up" or "down".
+    pub side: Option<String>,
+    pub contracts: Option<f64>,
+    pub bought_at_cents: Option<f64>,
+    pub sold_at_cents: Option<f64>,
+    pub cost_cents: Option<f64>,
+    pub proceeds_cents: Option<f64>,
+    pub fees_cents: Option<f64>,
+    pub profit_cents: Option<f64>,
+    /// ISO 8601.
+    pub opened_at: Option<String>,
+    pub closed_at: Option<String>,
+    /// How it ended: "sold", "settled", "cut", in the backend's words.
+    pub how: Option<String>,
+}
+
+/// Today's trading from Kalshi's records: the figure every "profit today" shows.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Today {
+    pub profit_cents: Option<f64>,
+    pub wins: Option<f64>,
+    pub losses: Option<f64>,
+    #[serde(deserialize_with = "lenient")]
+    pub trades: Vec<TodayTrade>,
+}
+
+/// One coin's market as the step saw it, for the watching screen.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CoinState {
+    pub coin: Option<String>,
+    pub ticker: Option<String>,
+    pub spot: Option<f64>,
+    pub target: Option<f64>,
+    pub seconds_left: Option<f64>,
+    pub up_ask: Option<f64>,
+    pub down_ask: Option<f64>,
+    pub fair_up: Option<f64>,
+    pub verdict: Option<String>,
+    /// The coin in one plain sentence.
+    pub sentence: Option<String>,
+    /// "bargain", "almost" or "fair".
+    pub tag: Option<String>,
+}
+
+/// A field that can't be read is left at its default, so one odd field
+/// never hides the rest of the state.
+fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 /// The day's buys so far, as the backend counts them.
@@ -148,6 +219,62 @@ pub struct TickState {
     pub dust_ignored: bool,
     pub balance_cents: Option<f64>,
     pub day: Option<DayCount>,
+    /// Today from Kalshi's records (newer backends).
+    #[serde(deserialize_with = "lenient")]
+    pub today: Option<Today>,
+    /// The model's reasoning in plain sentences, newest first.
+    #[serde(deserialize_with = "lenient")]
+    pub thinking: Vec<String>,
+    /// What is happening, in one sentence.
+    #[serde(deserialize_with = "lenient")]
+    pub headline: Option<String>,
+    /// Every coin's market, for the watching screen.
+    #[serde(deserialize_with = "lenient")]
+    pub coins: Vec<CoinState>,
+}
+
+/// What the backend's sell step answers: it sells the whole held position now.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SellResponse {
+    pub ok: bool,
+    /// What happened, in plain words.
+    pub text: Option<String>,
+    #[serde(deserialize_with = "lenient")]
+    pub placed: Option<Placed>,
+    pub order_error: Option<String>,
+    pub error: Option<String>,
+}
+
+impl SellResponse {
+    /// One line for the screen: what happened, or why it didn't.
+    pub fn message(&self) -> String {
+        if let Some(e) = self.error.as_deref().or(self.order_error.as_deref()) {
+            return format!("Couldn’t sell: {e}");
+        }
+        if let Some(t) = &self.text {
+            return t.clone();
+        }
+        match &self.placed {
+            Some(p) if p.filled > 0.0 => format!("Sold {} shares.", trim2(p.filled)),
+            Some(_) => "Kalshi took the order, but nothing sold at that price. Try again.".into(),
+            None if self.ok => "Sold.".into(),
+            None => "Nothing was sold.".into(),
+        }
+    }
+}
+
+fn trim2(x: f64) -> String {
+    let s = format!("{x:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// The body of a sell request: the market to sell in, if known.
+pub fn sell_body(ticker: Option<&str>) -> serde_json::Value {
+    match ticker {
+        Some(t) => serde_json::json!({ "ticker": t }),
+        None => serde_json::json!({}),
+    }
 }
 
 /// A `state` that can't be read is no state, not a failed step: the
@@ -381,5 +508,58 @@ mod tests {
         assert_eq!(placed(Some("0.3000")).average_cents(), Some(30.0));
         assert_eq!(placed(Some("")).average_cents(), None);
         assert_eq!(placed(None).average_cents(), None);
+    }
+
+    #[test]
+    fn the_new_state_fields_are_read_and_odd_ones_only_dropped() {
+        let r: TickResponse = serde_json::from_str(
+            r#"{"state":{"ticker":"KXDOGE15M-A","position":{"side":"down","contracts":11.38,"entryCents":40,"costCents":455,"worthCents":660,"ifWinCents":1138,"coin":"DOGE"},
+            "today":{"profitCents":594,"wins":4,"losses":1,"trades":[{"coin":"DOGE","side":"down","contracts":13.5,"boughtAtCents":29.5,"soldAtCents":48,"profitCents":206,"how":"sold"}]},
+            "thinking":["Holding.","Bought."],"headline":"You're winning.","coins":[{"coin":"ETH","sentence":"UP is winning.","tag":"almost"}]}}"#,
+        )
+        .unwrap();
+        let s = r.state.unwrap();
+        let p = s.position.unwrap();
+        assert_eq!(p.worth_cents, Some(660.0));
+        assert_eq!(p.coin.as_deref(), Some("DOGE"));
+        let today = s.today.unwrap();
+        assert_eq!(today.profit_cents, Some(594.0));
+        assert_eq!(today.trades[0].sold_at_cents, Some(48.0));
+        assert_eq!(s.thinking, vec!["Holding.", "Bought."]);
+        assert_eq!(s.headline.as_deref(), Some("You're winning."));
+        assert_eq!(s.coins[0].tag.as_deref(), Some("almost"));
+
+        // A new field of the wrong shape doesn't hide the rest of the state.
+        let odd: TickResponse = serde_json::from_str(
+            r#"{"state":{"spot":731.2,"today":"lots","thinking":7,"coins":{"a":1},"headline":3}}"#,
+        )
+        .unwrap();
+        let s = odd.state.unwrap();
+        assert_eq!(s.spot, Some(731.2));
+        assert_eq!(s.today, None);
+        assert!(s.thinking.is_empty() && s.coins.is_empty());
+        assert_eq!(s.headline, None);
+    }
+
+    #[test]
+    fn a_sell_answer_reads_as_one_line() {
+        let sold: SellResponse = serde_json::from_str(
+            r#"{"ok":true,"placed":{"orderId":"o","filled":11.38,"remaining":0,"averagePrice":"0.6500"}}"#,
+        )
+        .unwrap();
+        assert_eq!(sold.message(), "Sold 11.38 shares.");
+        let said: SellResponse =
+            serde_json::from_str(r#"{"ok":true,"text":"Sold DOWN for $7.09."}"#).unwrap();
+        assert_eq!(said.message(), "Sold DOWN for $7.09.");
+        let failed: SellResponse =
+            serde_json::from_str(r#"{"ok":false,"orderError":"no position"}"#).unwrap();
+        assert_eq!(failed.message(), "Couldn’t sell: no position");
+        let unfilled: SellResponse = serde_json::from_str(
+            r#"{"ok":true,"placed":{"orderId":"o","filled":0,"remaining":5}}"#,
+        )
+        .unwrap();
+        assert!(unfilled.message().contains("nothing sold"));
+        assert_eq!(sell_body(Some("T")), serde_json::json!({"ticker":"T"}));
+        assert_eq!(sell_body(None), serde_json::json!({}));
     }
 }

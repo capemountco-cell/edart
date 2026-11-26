@@ -52,8 +52,8 @@ export function ConfirmBuy({
         </p>
         <p id="confirm-text" className="fine">
           {api
-            ? `Nothing has been bought. If you approve, Edart looks at the market once more and places the order only if the model still wants it, at this price or better. No answer in ${pending.secondsLeft} seconds skips it.`
-            : `The agent is about to slide to buy. Edart read the amount on the iPhone’s screen and it is within today’s limits. No answer in ${pending.secondsLeft} seconds stops the buy.`}
+            ? `Nothing has been bought. If you approve, Monemetrics looks at the market once more and places the order only if the model still wants it, at this price or better. No answer in ${pending.secondsLeft} seconds skips it.`
+            : `The agent is about to slide to buy. Monemetrics read the amount on the iPhone’s screen and it is within today’s limits. No answer in ${pending.secondsLeft} seconds stops the buy.`}
         </p>
         <div className="modal-actions">
           <button

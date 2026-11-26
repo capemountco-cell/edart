@@ -45,7 +45,7 @@ where
 static PROVIDER: RwLock<Option<Box<dyn ScreenshotProvider>>> = RwLock::new(None);
 
 const NO_MIRROR: &str = "Screen mirroring isn't available yet: connect the iPhone with a USB \
-                         cable and open Edart.";
+                         cable and open Monemetrics.";
 
 /// Register what takes screenshots. Replaces any earlier provider.
 pub fn set_screenshot_provider(provider: impl ScreenshotProvider + 'static) {

@@ -91,6 +91,11 @@ impl Settings {
         format!("{}/api/kalshi/tick", self.api_base())
     }
 
+    /// The backend's "sell everything now" step.
+    pub fn sell_url(&self) -> String {
+        format!("{}/api/kalshi/sell", self.api_base())
+    }
+
     /// Where the backend's trading limits are read.
     pub fn limits_url(&self) -> String {
         format!("{}/api/trading/limits", self.api_base())
