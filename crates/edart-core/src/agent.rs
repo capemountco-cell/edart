@@ -76,7 +76,7 @@ pub enum Action {
     TapElement {
         id: u32,
     },
-    /// Open an app by name. Edart does it itself, the same way each time.
+    /// Open an app by name. Monemetrics does it itself, the same way each time.
     OpenApp {
         name: String,
     },
@@ -302,7 +302,7 @@ fn error_text(status: u16, body: &str) -> String {
 pub fn parse_step(status: u16, body: &str) -> Result<StepResponse, StepFailure> {
     match status {
         200 => serde_json::from_str(body)
-            .map_err(|e| StepFailure::Upstream(format!("an answer Edart can’t read ({e})"))),
+            .map_err(|e| StepFailure::Upstream(format!("an answer Monemetrics can’t read ({e})"))),
         401 | 403 => Err(StepFailure::Unauthorized),
         400..=499 => Err(StepFailure::Rejected(error_text(status, body))),
         _ => Err(StepFailure::Upstream(error_text(status, body))),
@@ -384,7 +384,7 @@ pub fn connection_test(
                     "The AI service is up but isn’t set up correctly on its side.".to_string()
                 }
                 TokenCheck::Unexpected => format!(
-                    "That address answered, but not like the Edart service (HTTP {status})."
+                    "That address answered, but not like the Monemetrics service (HTTP {status})."
                 ),
             };
             (Some(check), message)
@@ -1592,7 +1592,7 @@ mod tests {
         let run = Run::new("go", Limits::default()).unwrap();
         assert!(!run.refused("Left Kalshi").continues_trading());
         let blind = format!(
-            "{} to check this action (the iPhone’s screen isn’t showing in Edart)",
+            "{} to check this action (the iPhone’s screen isn’t showing in Monemetrics)",
             crate::guard::SCREEN_UNREADABLE
         );
         assert!(run.refused(&blind).continues_trading());

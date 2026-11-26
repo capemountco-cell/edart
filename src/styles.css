@@ -1,10 +1,10 @@
 /*
- * Edart's look: pure black, frosted panels with faint white hairlines,
- * white pill buttons with a soft glow. Every control is at least 44px.
- * Tokens match the design canvas.
+ * Monemetrics's look: a warm white ground, white cards with thin warm
+ * lines, dark ink buttons. Every control is at least 44px. Colours match
+ * the approved design (warm white, ink, green for winning, red for losing).
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui,
     sans-serif;
@@ -13,21 +13,21 @@
   letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
 
-  --ground: #0a0c0f;
-  --text: #fff;
-  --text-2: rgba(255, 255, 255, 0.72);
-  --text-3: rgba(255, 255, 255, 0.6);
-  --panel: rgba(255, 255, 255, 0.04);
-  --panel-strong: rgba(255, 255, 255, 0.08);
-  --hairline: rgba(255, 255, 255, 0.08);
-  --hairline-strong: rgba(255, 255, 255, 0.14);
-  --ok: #34d399;
-  --ok-text: #a7f3d0;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  --bad-text: #fecaca;
+  --ground: #f7f6f3;
+  --text: #16181d;
+  --text-2: #3f4350;
+  --text-3: #5b6070;
+  --panel: #ffffff;
+  --panel-strong: #efede8;
+  --hairline: #e4e2dc;
+  --hairline-strong: #c9c6be;
+  --ok: #137a3f;
+  --ok-text: #0e5e30;
+  --warn: #b54708;
+  --bad: #b42318;
+  --bad-text: #8a1c12;
   --radius-card: 24px;
-  --glow: 0 10px 40px -10px rgba(255, 255, 255, 0.4);
+  --glow: 0 10px 30px -12px rgba(22, 24, 29, 0.25);
 }
 
 * {
@@ -66,7 +66,7 @@ textarea {
 }
 
 .dim {
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(22, 24, 29, 0.5);
 }
 
 .bad-text {
@@ -94,8 +94,8 @@ textarea {
 
 .wordmark {
   align-self: flex-start;
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
   font-family:
     "Anton", "Impact", "Haettenschweiler", "Arial Narrow Bold", sans-serif;
   font-size: 22px;
@@ -204,8 +204,8 @@ textarea {
 
 .primary {
   border: 0;
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
   box-shadow: var(--glow);
 }
 
@@ -232,7 +232,7 @@ textarea {
 }
 
 .secondary:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(22, 24, 29, 0.12);
 }
 
 button:disabled {
@@ -246,7 +246,7 @@ input:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
 .phone-screen:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid #16181d;
   outline-offset: 3px;
 }
 
@@ -255,7 +255,7 @@ summary:focus-visible,
   height: 44px;
   flex-shrink: 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(22, 24, 29, 0.12);
   background: var(--panel);
   color: var(--text);
   display: flex;
@@ -270,8 +270,8 @@ summary:focus-visible,
   min-height: 48px;
   padding: 0 16px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(22, 24, 29, 0.12);
+  background: rgba(22, 24, 29, 0.06);
   color: var(--text);
   font-size: 15px;
   user-select: text;
@@ -280,7 +280,7 @@ summary:focus-visible,
 
 .field::placeholder,
 textarea::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(22, 24, 29, 0.45);
 }
 
 .field.mono {
@@ -367,7 +367,7 @@ textarea::placeholder {
   border-radius: 52px;
   background: #1a1a1a;
   border: 1px solid var(--hairline-strong);
-  box-shadow: 0 30px 80px -30px rgba(255, 255, 255, 0.18);
+  box-shadow: 0 30px 80px -30px rgba(22, 24, 29, 0.18);
   display: flex;
   min-width: 0;
 }
@@ -439,7 +439,7 @@ textarea::placeholder {
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 24, 29, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -452,9 +452,9 @@ textarea::placeholder {
   height: 44px;
   margin: -22px 0 0 -22px;
   border-radius: 999px;
-  border: 2px solid #fff;
-  background: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.08);
+  border: 2px solid #16181d;
+  background: rgba(22, 24, 29, 0.18);
+  box-shadow: 0 0 0 8px rgba(22, 24, 29, 0.08);
   pointer-events: none;
 }
 
@@ -488,7 +488,7 @@ textarea::placeholder {
 
 .tool:hover:not(:disabled),
 .tool[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 24, 29, 0.08);
 }
 
 .modes {
@@ -515,7 +515,7 @@ textarea::placeholder {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(22, 24, 29, 0.78);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -523,8 +523,8 @@ textarea::placeholder {
 }
 
 .mode[aria-checked="true"] {
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
 }
 
 .tray {
@@ -625,9 +625,9 @@ textarea::placeholder {
   min-height: 52px;
   padding: 12px 16px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(22, 24, 29, 0.1);
   background: var(--panel);
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(22, 24, 29, 0.88);
   text-align: left;
   font-size: 14px;
   line-height: 1.4;
@@ -659,8 +659,8 @@ textarea::placeholder {
   max-width: 88%;
   padding: 12px 16px;
   border-radius: 20px 20px 6px 20px;
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
   font-weight: 500;
 }
 
@@ -679,7 +679,7 @@ textarea::placeholder {
   height: 28px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 24, 29, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -747,7 +747,7 @@ textarea::placeholder {
 }
 
 .step-text .side.down {
-  color: #fff;
+  color: #16181d;
   background: #ef4444;
 }
 
@@ -760,8 +760,8 @@ textarea::placeholder {
   margin: 4px 0;
   padding: 10px 12px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-1, #fff);
+  background: rgba(22, 24, 29, 0.08);
+  color: var(--text-1, #16181d);
   font-size: 14px;
 }
 
@@ -817,7 +817,7 @@ textarea::placeholder {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: #fff;
+  background: #16181d;
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -852,12 +852,12 @@ textarea::placeholder {
   gap: 8px;
   padding: 8px 8px 8px 18px;
   border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(22, 24, 29, 0.12);
+  background: rgba(22, 24, 29, 0.06);
 }
 
 .composer:focus-within {
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: rgba(22, 24, 29, 0.4);
 }
 
 .composer textarea {
@@ -882,12 +882,12 @@ textarea::placeholder {
   flex-shrink: 0;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 30px -10px rgba(255, 255, 255, 0.5);
+  box-shadow: 0 10px 30px -10px rgba(22, 24, 29, 0.5);
   cursor: pointer;
 }
 
@@ -932,15 +932,15 @@ textarea::placeholder {
 }
 
 .control.narrow .mode {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(22, 24, 29, 0.1);
   background: var(--panel);
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(22, 24, 29, 0.8);
 }
 
 .control.narrow .mode[aria-checked="true"] {
-  border-color: #fff;
-  background: #fff;
-  color: #000;
+  border-color: #16181d;
+  background: #16181d;
+  color: #fff;
 }
 
 .dock {
@@ -952,7 +952,7 @@ textarea::placeholder {
   padding: 8px;
   border-radius: 28px;
   border: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(22, 24, 29, 0.06);
   box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.8);
 }
 
@@ -974,11 +974,11 @@ textarea::placeholder {
   height: 56px;
   border: 0;
   border-radius: 999px;
-  background: #fff;
-  color: #000;
+  background: #16181d;
+  color: #fff;
   font-size: 16px;
   font-weight: 600;
-  box-shadow: 0 10px 30px -10px rgba(255, 255, 255, 0.5);
+  box-shadow: 0 10px 30px -10px rgba(22, 24, 29, 0.5);
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
@@ -1021,7 +1021,7 @@ textarea::placeholder {
   height: 4px;
   margin-top: 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(22, 24, 29, 0.18);
 }
 
 .sheet .chat-head {
@@ -1117,13 +1117,13 @@ textarea::placeholder {
 }
 
 .step-card.current {
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 20px 60px -30px rgba(255, 255, 255, 0.25);
+  border-color: rgba(22, 24, 29, 0.22);
+  background: rgba(22, 24, 29, 0.07);
+  box-shadow: 0 20px 60px -30px rgba(22, 24, 29, 0.25);
 }
 
 .step-card.todo {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(22, 24, 29, 0.02);
 }
 
 .step-badge {
@@ -1131,7 +1131,7 @@ textarea::placeholder {
   height: 48px;
   flex-shrink: 0;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(22, 24, 29, 0.16);
   color: var(--text-2);
   display: flex;
   align-items: center;
@@ -1141,9 +1141,9 @@ textarea::placeholder {
 }
 
 .step-card.current .step-badge {
-  border-color: #fff;
-  background: #fff;
-  color: #000;
+  border-color: #16181d;
+  background: #16181d;
+  color: #fff;
 }
 
 .step-card.done .step-badge {
@@ -1160,7 +1160,7 @@ textarea::placeholder {
   gap: 4px;
   font-size: 14px;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(22, 24, 29, 0.66);
 }
 
 .step-copy strong {
@@ -1170,7 +1170,7 @@ textarea::placeholder {
 }
 
 .step-card.todo .step-copy strong {
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(22, 24, 29, 0.82);
 }
 
 .step-kicker {
@@ -1260,7 +1260,7 @@ textarea::placeholder {
   height: 40px;
   flex-shrink: 0;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(22, 24, 29, 0.1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1291,7 +1291,7 @@ textarea::placeholder {
 }
 
 .row-link:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(22, 24, 29, 0.07);
 }
 
 .row-link .row-text strong {
@@ -1306,9 +1306,9 @@ textarea::placeholder {
   justify-content: center;
   min-height: 64px;
   border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(22, 24, 29, 0.18);
   background: transparent;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(22, 24, 29, 0.82);
   font-size: 15px;
   font-weight: 600;
 }
@@ -1319,7 +1319,7 @@ textarea::placeholder {
   flex-shrink: 0;
   border-radius: 10px;
   background: #e7e5e4;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(22, 24, 29, 0.3);
 }
 
 .feature {
@@ -1343,7 +1343,7 @@ textarea::placeholder {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(22, 24, 29, 0.66);
 }
 
 .tags {
@@ -1358,9 +1358,9 @@ textarea::placeholder {
   align-items: center;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(22, 24, 29, 0.1);
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(22, 24, 29, 0.78);
 }
 
 .prose {
@@ -1373,7 +1373,7 @@ textarea::placeholder {
 .path {
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(22, 24, 29, 0.05);
   font:
     12px/1.6 ui-monospace,
     SFMono-Regular,
@@ -1530,9 +1530,9 @@ textarea::placeholder {
 }
 
 .mini-steps li.current .num {
-  background: #fff;
-  border-color: #fff;
-  color: #000;
+  background: #16181d;
+  border-color: #16181d;
+  color: #fff;
 }
 
 .details {
@@ -1578,7 +1578,7 @@ textarea::placeholder {
   overflow: auto;
   padding: 14px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(22, 24, 29, 0.05);
   font:
     12px/1.6 ui-monospace,
     SFMono-Regular,
@@ -1638,8 +1638,8 @@ textarea::placeholder {
 }
 
 .switch[aria-checked="true"] .switch-track {
-  background: #fff;
-  border-color: #fff;
+  background: #16181d;
+  border-color: #16181d;
 }
 
 .switch[aria-checked="true"] .switch-thumb {
@@ -1675,8 +1675,8 @@ textarea::placeholder {
   min-height: 120px;
   padding: 14px 16px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(22, 24, 29, 0.12);
+  background: rgba(22, 24, 29, 0.06);
   color: var(--text);
   font-size: 14px;
   line-height: 1.5;
@@ -1745,7 +1745,7 @@ textarea::placeholder {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #fff;
+  background: #16181d;
 }
 
 .meter-bar span.full {

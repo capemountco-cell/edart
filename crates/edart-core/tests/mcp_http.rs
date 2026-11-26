@@ -460,7 +460,7 @@ fn the_stdio_bridge_says_to_open_edart_when_the_app_is_closed() {
     assert!(call["result"]["content"][0]["text"]
         .as_str()
         .unwrap()
-        .contains("Open the Edart app"));
+        .contains("Open the Monemetrics app"));
 
     // The app opens: the same bridge finds it.
     let handler = Arc::new(Server::new(

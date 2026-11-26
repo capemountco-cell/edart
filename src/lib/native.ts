@@ -47,7 +47,7 @@ export interface BluetoothStatus {
   subscribed: boolean;
   phoneSeen: boolean;
   paused: boolean;
-  /** The iPhone holds an old copy of Edart's setup and was told to look again. */
+  /** The iPhone holds an old copy of Monemetrics's setup and was told to look again. */
   refreshing: boolean;
   macName: string | null;
   failedServices: string[];
@@ -394,11 +394,86 @@ export interface MarketState {
     side: string;
     contracts: number;
     entryCents: number | null;
+    /** What it cost, fees included (newer backends). */
+    costCents?: number | null;
+    /** What selling it now would bring. */
+    worthCents?: number | null;
+    /** What it pays if the market ends on its side. */
+    ifWinCents?: number | null;
+    coin?: string | null;
+    ticker?: string | null;
   } | null;
   dustIgnored: boolean;
   balanceCents: number | null;
   day: { buys: number; spentCents: number } | null;
+  /** Today from Kalshi's own records, fees included (newer backends). */
+  today?: TodayFigures | null;
+  /** The model's reasoning in plain sentences, newest first. */
+  thinking?: string[];
+  /** What is happening, in one sentence. */
+  headline?: string | null;
+  /** Every coin's market, for the watching screen. */
+  coins?: CoinCard[];
 }
+
+/** Mirrors `edart_core::apirun::TodayTrade`: one closed trade, Kalshi's numbers. */
+export interface TodayTrade {
+  coin: string | null;
+  ticker: string | null;
+  side: string | null;
+  contracts: number | null;
+  boughtAtCents: number | null;
+  soldAtCents: number | null;
+  costCents: number | null;
+  proceedsCents: number | null;
+  feesCents: number | null;
+  profitCents: number | null;
+  /** ISO 8601. */
+  openedAt: string | null;
+  closedAt: string | null;
+  how: string | null;
+}
+
+/** Mirrors `edart_core::apirun::Today`. */
+export interface TodayFigures {
+  profitCents: number | null;
+  wins: number | null;
+  losses: number | null;
+  trades: TodayTrade[];
+}
+
+/** Mirrors `edart_core::apirun::CoinState`. */
+export interface CoinCard {
+  coin: string | null;
+  ticker: string | null;
+  spot: number | null;
+  target: number | null;
+  secondsLeft: number | null;
+  upAsk: number | null;
+  downAsk: number | null;
+  fairUp: number | null;
+  verdict: string | null;
+  sentence: string | null;
+  tag: "bargain" | "almost" | "fair" | string | null;
+}
+
+/** Mirrors `edart_core::apirun::SellResponse`. */
+export interface SellAnswer {
+  ok: boolean;
+  text: string | null;
+  placed: {
+    orderId: string;
+    filled: number;
+    remaining: number;
+    averagePrice: string | null;
+  } | null;
+  orderError: string | null;
+  error: string | null;
+}
+
+/** Sell the whole held position now, at today's best price. */
+export const sellNow = (ticker: string | null) =>
+  call<SellAnswer>("api_sell", { ticker });
 
 /** Mirrors `edart_core::tradeview::EventKind`. */
 export type TradeEventKind =

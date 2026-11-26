@@ -34,7 +34,7 @@ const MODES: { mode: AwakeMode; label: string; note: string }[] = [
   },
 ];
 
-/** Keep the Mac awake so trading never stops, and open Edart at login. */
+/** Keep the Mac awake so trading never stops, and open Monemetrics at login. */
 export function KeepAwake({ demo }: { demo: boolean }) {
   const [view, setView] = useState<AwakeView | null>(
     demo
@@ -88,8 +88,8 @@ export function KeepAwake({ demo }: { demo: boolean }) {
           <div className="row-text">
             <strong>{view?.status ?? "Status: —"}</strong>
             <span>
-              Edart trades only while the Mac is awake. The same choices are in
-              Edart’s menu bar item, next to today’s profit.
+              Monemetrics trades only while the Mac is awake. The same choices
+              are in Monemetrics’s menu bar item, next to today’s profit.
             </span>
           </div>
         </div>
@@ -118,7 +118,7 @@ export function KeepAwake({ demo }: { demo: boolean }) {
           <div className="row-text">
             <strong>Start at Login</strong>
             <span>
-              Open Edart when you log in, so trading starts by itself.
+              Open Monemetrics when you log in, so trading starts by itself.
             </span>
           </div>
           <Switch

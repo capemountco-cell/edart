@@ -15,7 +15,7 @@ const moved: McpStatus = {
   ...DEMO_MCP_STATUS,
   port: 7393,
   url: "http://127.0.0.1:7393/mcp",
-  binaryPath: "/Users/me/Apps/Edart.app/Contents/MacOS/edart",
+  binaryPath: "/Users/me/Apps/Monemetrics.app/Contents/MacOS/edart",
 };
 
 const setup = (status: McpStatus | null, id: string) =>
@@ -48,14 +48,14 @@ describe("MCP setup text", () => {
     expect(JSON.parse(setup(null, "claude-desktop"))).toEqual({
       mcpServers: {
         edart: {
-          command: "/Applications/Edart.app/Contents/MacOS/edart",
+          command: "/Applications/Monemetrics.app/Contents/MacOS/edart",
           args: ["--mcp-stdio"],
         },
       },
     });
     expect(
       JSON.parse(setup(moved, "claude-desktop")).mcpServers.edart.command,
-    ).toBe("/Users/me/Apps/Edart.app/Contents/MacOS/edart");
+    ).toBe("/Users/me/Apps/Monemetrics.app/Contents/MacOS/edart");
   });
 
   it("gives Cursor the address as a url", () => {

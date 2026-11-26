@@ -1,17 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Route } from "../App";
-import { dollars } from "../lib/trade";
+import { getAwake, nativeAvailable, type AwakeMode } from "../lib/native";
 import { errorText, type Edart } from "../lib/useEdart";
-import { Num } from "./motion";
-import { Result } from "./trade";
 
 /** The screens a trader uses, in the order they are used. */
 const PRIMARY: { route: Route; label: string }[] = [
-  { route: "live", label: "Live" },
-  { route: "signals", label: "Signals" },
-  { route: "performance", label: "Performance" },
-  { route: "trading", label: "Limits" },
+  { route: "now", label: "Now" },
+  { route: "today", label: "Today" },
+  { route: "history", label: "History" },
   { route: "preferences", label: "Settings" },
 ];
 
@@ -28,9 +25,9 @@ export const isIphoneTool = (route: Route) =>
   IPHONE_TOOLS.some((item) => item.route === route);
 
 /**
- * The bar across the top of every screen: where you are, what the account
- * is worth, how today went, whether Edart is trading, and the one button
- * that starts or stops it. Its numbers keep their width as they change.
+ * The bar across the top of every screen: the name, where you are, whether
+ * Monemetrics is trading on its own, and the one button that pauses or
+ * starts it. The money lives on the screens themselves.
  */
 export function Header({
   app,
@@ -46,20 +43,27 @@ export function Header({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const awake = useAwakeMode(app.demo);
   const trade = app.trade;
   const apiRunning = trade?.running ?? false;
   const running = apiRunning || app.agent.running;
   const stopping = app.agent.stopping;
 
   const status = stopping
-    ? "Stopping…"
+    ? "Pausing…"
     : apiRunning
       ? trade?.problem
         ? "Reconnecting…"
-        : "Trading · Kalshi API"
+        : "Trading on its own"
       : app.agent.running
         ? "iPhone agent running"
-        : "Stopped";
+        : "Paused";
+  const awakeText =
+    awake === null || awake === "off"
+      ? null
+      : awake === "lidClosed"
+        ? "Mac kept awake, even with the lid shut"
+        : "Mac kept awake";
 
   const toggle = async () => {
     setBusy(true);
@@ -74,74 +78,61 @@ export function Header({
     }
   };
 
-  const balance = trade?.market?.balanceCents ?? lastBalance(trade?.balances);
   const tools = isIphoneTool(route);
 
   return (
     <>
-      <header className="t-header">
-        <span className="wordmark small">EDART</span>
-        <nav aria-label="Main" className="t-nav">
+      <header className="mm-header">
+        <span className="mm-wordmark">MONEMETRICS</span>
+        <nav aria-label="Main" className="mm-nav">
           {PRIMARY.map((item) => (
             <button
               key={item.route}
               type="button"
-              className="t-nav-link"
-              aria-current={route === item.route ? "page" : undefined}
+              className="mm-nav-link"
+              aria-current={
+                route === item.route ||
+                (item.route === "preferences" && route === "trading")
+                  ? "page"
+                  : undefined
+              }
               onClick={() => go(item.route)}
             >
               {item.label}
             </button>
           ))}
-          <span className="t-nav-gap" aria-hidden="true" />
           <button
             type="button"
-            className="t-nav-link minor"
+            className="mm-nav-link minor"
             aria-current={tools ? "page" : undefined}
             onClick={() => go("control")}
           >
             iPhone tools
           </button>
         </nav>
-        <div className="t-header-right">
-          <div className="t-figure">
-            <span className="stat-label">Cash balance</span>
-            <span className="t-figure-value">
-              <Num value={balance} format={dollars} />
-            </span>
-          </div>
-          <div
-            className="t-figure"
-            title="Closed trades today: what was sold minus what it cost, before fees"
-          >
-            <span className="stat-label">Profit today</span>
-            <span className="t-figure-value">
-              <Result
-                cents={
-                  trade && trade.summary.closed > 0
-                    ? trade.summary.realizedCents
-                    : null
-                }
-              />
-            </span>
-          </div>
+        <span className="mm-header-gap" aria-hidden="true" />
+        <span
+          className="mm-status"
+          role="status"
+          title={trade?.problem ?? undefined}
+        >
           <span
-            className={`t-status ${running ? "on" : ""}`}
-            role="status"
-            title={trade?.problem ?? undefined}
-          >
-            <span className="t-status-dot" aria-hidden="true" />
-            {status}
+            className={`mm-dot ${apiRunning ? (trade?.problem ? "trouble" : "on") : ""}`}
+            aria-hidden="true"
+          />
+          <span>
+            <strong>{status}</strong>
+            {awakeText ? ` · ${awakeText}` : ""}
           </span>
-          <button
-            type="button"
-            className={`t-run ${running ? "stop" : "start"}`}
-            disabled={busy || stopping}
-            onClick={() => void toggle()}
-          >
-            {running ? "Stop" : "Start API trading"}
-          </button>
-        </div>
+        </span>
+        <button
+          type="button"
+          className={`mm-run ${running ? "stop" : "start"}`}
+          disabled={busy || stopping}
+          onClick={() => void toggle()}
+        >
+          {running ? "Pause" : "Start"}
+        </button>
       </header>
       {error && (
         <p className="banner error" role="alert">
@@ -168,8 +159,22 @@ export function Header({
   );
 }
 
-function lastBalance(balances: { cents: number }[] | undefined): number | null {
-  return balances && balances.length > 0
-    ? balances[balances.length - 1]!.cents
-    : null;
+/** The keep-awake mode, looked at every 15 seconds. */
+function useAwakeMode(demo: boolean): AwakeMode | null {
+  const [mode, setMode] = useState<AwakeMode | null>(demo ? "system" : null);
+  useEffect(() => {
+    if (demo || !nativeAvailable()) return;
+    let live = true;
+    const read = () =>
+      void getAwake()
+        .then((v) => live && setMode(v.mode))
+        .catch(() => {});
+    read();
+    const timer = window.setInterval(read, 15000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [demo]);
+  return mode;
 }

@@ -38,7 +38,7 @@ pub const TRADING_WAIT_MS: u64 = 30_000;
 /// What the agent is told when trading mode is on, unless the user wrote
 /// their own.
 pub const DEFAULT_PLAYBOOK: &str = "\
-You are trading on this iPhone in the Kalshi app only. Edart enforces hard limits and stops you if you break one, so follow them exactly:
+You are trading on this iPhone in the Kalshi app only. Monemetrics enforces hard limits and stops you if you break one, so follow them exactly:
 - Use only the Kalshi app. From the Home Screen, tap the Kalshi icon. Never open another app, a link, a notification or Settings. If you end up outside Kalshi, press Home and tap Kalshi again.
 - Trade only the \"ZEC 15 min\" up/down market.
 - Every buy is exactly $0.10. On the order sheet tap the keypad keys 0 . 1 0 (do not type text), check that the amount reads $0.10, and only then slide \"Slide to buy\". If it shows anything else, fix it with the delete key first.
@@ -99,7 +99,7 @@ impl Default for TradingLimits {
     }
 }
 
-/// Limits set on the Edart backend (`GET /api/trading/limits`). Only these
+/// Limits set on the Monemetrics backend (`GET /api/trading/limits`). Only these
 /// four may come from the server; which app and market may be traded, the
 /// playbook and trading on or off stay on this Mac. Each value is checked
 /// against the same bounds as the Trading screen, so a server can never go
@@ -339,7 +339,7 @@ impl TradingLimits {
     /// whatever the model does; this only saves it from walking into them.
     pub fn hard_limits(&self) -> String {
         format!(
-            "Hard limits, enforced by Edart on every action (breaking one ends the run):\n\
+            "Hard limits, enforced by Monemetrics on every action (breaking one ends the run):\n\
              - Only the {app} app. On the Home Screen only the {app} icon can be tapped; open it with open_app \"{app}\".\n\
              - Buying only in {}.\n\
              - Every buy exactly {}: the order sheet must read that amount before the slide.\n\

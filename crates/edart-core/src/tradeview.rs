@@ -380,6 +380,22 @@ fn open_lot(log: &[TradeEvent], ticker: &str, side: Side) -> Option<Lot> {
     (lot.contracts > DUST).then_some(lot)
 }
 
+impl Snapshot {
+    /// Today's profit and finished trades for the menu bar and headers:
+    /// Kalshi's own figure (fees included) when the backend sends it, else
+    /// the log's (before fees). None until a trade has finished.
+    pub fn profit_today(&self) -> (Option<f64>, u32) {
+        if let Some(today) = self.market.as_ref().and_then(|m| m.today.as_ref()) {
+            if let Some(cents) = today.profit_cents.filter(|c| c.is_finite()) {
+                let n = (today.wins.unwrap_or(0.0) + today.losses.unwrap_or(0.0)).max(0.0) as u32;
+                return (Some(cents), n);
+            }
+        }
+        let closed = self.summary.closed;
+        ((closed > 0).then_some(self.summary.realized_cents), closed)
+    }
+}
+
 impl TradeView {
     /// An empty record for `day` ("2026-11-25").
     pub fn new(day: &str) -> Self {
@@ -821,7 +837,7 @@ pub fn load(path: &Path, now: Now) -> TradeView {
         for event in &mut view.log {
             if event.kind == EventKind::Waiting {
                 event.kind = EventKind::Skipped;
-                event.note = "Edart was closed before you answered; not placed.".into();
+                event.note = "Monemetrics was closed before you answered; not placed.".into();
             }
         }
     }
@@ -1275,6 +1291,7 @@ mod tests {
                 side: "down".into(),
                 contracts: 2.0,
                 entry_cents: Some(55.0),
+                ..Position::default()
             });
             state.verdict = Some("HOLD: below fair value".into());
         }
@@ -1347,5 +1364,21 @@ mod tests {
         std::fs::write(&path, "not json").unwrap();
         assert!(load(&path, at(0)).snapshot().log.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profit_today_prefers_kalshis_figure() {
+        let mut view = running();
+        view.tick(at(1), &watching("KXZEC15M-A", 731.0), false);
+        assert_eq!(view.snapshot().profit_today(), (None, 0));
+        let mut r = watching("KXZEC15M-A", 731.0);
+        r.state.as_mut().unwrap().today = Some(crate::apirun::Today {
+            profit_cents: Some(594.0),
+            wins: Some(4.0),
+            losses: Some(1.0),
+            trades: vec![],
+        });
+        view.tick(at(2), &r, false);
+        assert_eq!(view.snapshot().profit_today(), (Some(594.0), 5));
     }
 }

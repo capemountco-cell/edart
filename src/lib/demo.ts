@@ -207,7 +207,7 @@ export function demoAgent(): AgentStatus {
 }
 
 /** The built-in playbook, shortened: the real one comes from Rust. */
-const DEMO_PLAYBOOK = `You are trading on this iPhone in the Kalshi app only. Edart enforces hard limits and stops you if you break one, so follow them exactly:
+const DEMO_PLAYBOOK = `You are trading on this iPhone in the Kalshi app only. Monemetrics enforces hard limits and stops you if you break one, so follow them exactly:
 - Use only the Kalshi app. Never open another app, a link, a notification or Settings.
 - Trade only the "ZEC 15 min" up/down market.
 - Every buy is exactly $1.00. On the order sheet tap the keypad keys 1 . 0 0, check that the amount reads $1.00, and only then slide "Slide to buy".
@@ -590,9 +590,183 @@ function demoBalances(log: TradeEvent[]): TradeSnapshot["balances"] {
   return balances;
 }
 
+/**
+ * The day's real trades (Kalshi's records, Nov 25 2026), as the backend's
+ * `today` sends them: the sample for the Today screen.
+ */
+export const DEMO_TODAY = {
+  profitCents: 594,
+  wins: 4,
+  losses: 1,
+  trades: [
+    {
+      coin: "ETH",
+      ticker: "KXETH15M-26NOV251800-00",
+      side: "down",
+      contracts: 14.13,
+      boughtAtCents: 32,
+      soldAtCents: 49,
+      costCents: 452,
+      proceedsCents: 692,
+      feesCents: 60,
+      profitCents: 180,
+      openedAt: "2026-11-25T22:47:50Z",
+      closedAt: "2026-11-25T22:56:22Z",
+      how: "sold",
+    },
+    {
+      coin: "DOGE",
+      ticker: "KXDOGE15M-26NOV251800-00",
+      side: "down",
+      contracts: 15.45,
+      boughtAtCents: 37,
+      soldAtCents: 28,
+      costCents: 572,
+      proceedsCents: 433,
+      feesCents: 48,
+      profitCents: -187,
+      openedAt: "2026-11-25T22:46:05Z",
+      closedAt: "2026-11-25T22:47:24Z",
+      how: "cut",
+    },
+    {
+      coin: "XRP",
+      ticker: "KXXRP15M-26NOV251800-00",
+      side: "up",
+      contracts: 12.04,
+      boughtAtCents: 42,
+      soldAtCents: 56,
+      costCents: 506,
+      proceedsCents: 674,
+      feesCents: 42,
+      profitCents: 127,
+      openedAt: "2026-11-25T22:45:56Z",
+      closedAt: "2026-11-25T22:46:03Z",
+      how: "sold",
+    },
+    {
+      coin: "DOGE",
+      ticker: "KXDOGE15M-26NOV251745-45",
+      side: "down",
+      contracts: 11.38,
+      boughtAtCents: 40,
+      soldAtCents: 65.5,
+      costCents: 455,
+      proceedsCents: 745,
+      feesCents: 40,
+      profitCents: 250,
+      openedAt: "2026-11-25T22:32:37Z",
+      closedAt: "2026-11-25T22:42:12Z",
+      how: "sold",
+    },
+    {
+      coin: "DOGE",
+      ticker: "KXDOGE15M-26NOV251730-30",
+      side: "down",
+      contracts: 13.5,
+      boughtAtCents: 29.5,
+      soldAtCents: 48,
+      costCents: 398,
+      proceedsCents: 648,
+      feesCents: 44,
+      profitCents: 206,
+      openedAt: "2026-11-25T22:24:33Z",
+      closedAt: "2026-11-25T22:25:26Z",
+      how: "sold",
+    },
+  ],
+};
+
+const DEMO_COINS = [
+  {
+    coin: "ZEC",
+    ticker: DEMO_TICKER,
+    spot: 731.18,
+    target: DEMO_TARGET,
+    secondsLeft: 402,
+    upAsk: 49,
+    downAsk: 53,
+    fairUp: 0.552,
+    verdict: null,
+    sentence:
+      "ZEC is $1.16 above its finish line, so UP is winning. UP costs 49¢; Monemetrics would buy at 45¢.",
+    tag: "almost",
+  },
+  {
+    coin: "BTC",
+    ticker: "KXBTC15M-DEMO",
+    spot: 60202,
+    target: 60148.14,
+    secondsLeft: 402,
+    upAsk: 74,
+    downAsk: 27,
+    fairUp: 0.73,
+    verdict: null,
+    sentence:
+      "Bitcoin is $54 above its finish line, so UP is winning. No discount on either side.",
+    tag: "fair",
+  },
+  {
+    coin: "ETH",
+    ticker: "KXETH15M-DEMO",
+    spot: 1686.2,
+    target: 1685.16,
+    secondsLeft: 402,
+    upAsk: 62,
+    downAsk: 40,
+    fairUp: 0.6,
+    verdict: null,
+    sentence:
+      "Ethereum is just above its finish line, so UP is winning. Both sides cost about what they're worth.",
+    tag: "fair",
+  },
+  {
+    coin: "SOL",
+    ticker: "KXSOL15M-DEMO",
+    spot: 70.56,
+    target: 70.39,
+    secondsLeft: 402,
+    upAsk: 79,
+    downAsk: 22,
+    fairUp: 0.8,
+    verdict: null,
+    sentence:
+      "Solana is $0.17 above its finish line, so UP is winning. DOWN is a long shot at 22¢.",
+    tag: "fair",
+  },
+  {
+    coin: "XRP",
+    ticker: "KXXRP15M-DEMO",
+    spot: 0.9367,
+    target: 0.9367,
+    secondsLeft: 402,
+    upAsk: 49,
+    downAsk: 52,
+    fairUp: 0.5,
+    verdict: null,
+    sentence: "XRP is right on its finish line: a coin toss. UP 49¢, DOWN 52¢.",
+    tag: "fair",
+  },
+  {
+    coin: "DOGE",
+    ticker: "KXDOGE15M-DEMO",
+    spot: 0.05582,
+    target: 0.055783,
+    secondsLeft: 402,
+    upAsk: 84,
+    downAsk: 17,
+    fairUp: 0.82,
+    verdict: null,
+    sentence:
+      "Dogecoin is a hair above its finish line, so UP is winning. UP at 84¢ is too pricey to gain much.",
+    tag: "fair",
+  },
+];
+
 export function demoTradeView(): TradeSnapshot {
   const signal = demoParam("signal");
-  const holding = signal === null || signal === "sell";
+  const watching = demoParam("screen") === "watching";
+  const holding = !watching && (signal === null || signal === "sell");
   let log = demoLog();
   // Without the open position, the last buy never happened.
   if (!holding) log = log.filter((event) => event.id !== 12);
@@ -644,10 +818,29 @@ export function demoTradeView(): TradeSnapshot {
       buyDownMax: 41,
       sellAt: holding ? 52 : null,
       position: holding
-        ? { side: "up", contracts: 2.43, entryCents: 41 }
+        ? {
+            side: "up",
+            contracts: 2.43,
+            entryCents: 41,
+            costCents: 102,
+            worthCents: Math.round(2.43 * upBid),
+            ifWinCents: 243,
+            coin: "ZEC",
+            ticker: DEMO_TICKER,
+          }
         : { side: "none", contracts: 0, entryCents: null },
+      today: DEMO_TODAY,
+      thinking: holding
+        ? [
+            "Holding. A share sells for 47¢ but is worth about 52¢, so selling now would leave money behind.",
+            "ZEC moved above its finish line. The bet is now winning.",
+            "Bought UP for $1.02. Shares cost 41¢ but were worth about 49¢: a discount worth taking.",
+          ]
+        : [],
+      coins: DEMO_COINS,
       dustIgnored: false,
-      balanceCents: balances[balances.length - 1]!.cents,
+      // Matches the real day in DEMO_TODAY ($30.05), less the sample position.
+      balanceCents: holding ? 3005 - 102 : 3005,
       day: {
         buys: log.filter((e) => e.kind === "bought").length,
         spentCents: Math.round(

@@ -340,6 +340,17 @@ fn api_trade_start(app: AppHandle) -> Result<(), String> {
     agent::user_start(&app)
 }
 
+/// Sell the whole held position now (the Now screen's Sell now button).
+#[tauri::command]
+async fn api_sell(
+    app: AppHandle,
+    ticker: Option<String>,
+) -> Result<edart_core::apirun::SellResponse, String> {
+    tauri::async_runtime::spawn_blocking(move || agent::sell_now(&app, ticker))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Say something to the agent while it works.
 #[tauri::command]
 fn agent_say(app: AppHandle, text: String) -> Result<(), String> {
@@ -393,8 +404,8 @@ impl mcp::ScreenshotProvider for MirrorScreenshots {
 
     fn capture(&self) -> Result<mcp::Frame, String> {
         let (jpeg, screen) = mirror::screenshot().ok_or_else(|| {
-            "The iPhone's screen isn't showing in Edart yet: connect it with a USB cable, \
-             unlock it and allow Camera access in Edart's Permissions screen."
+            "The iPhone's screen isn't showing in Monemetrics yet: connect it with a USB cable, \
+             unlock it and allow Camera access in Monemetrics's Permissions screen."
                 .to_string()
         })?;
         Ok(mcp::Frame {
@@ -450,8 +461,8 @@ pub fn run() {
             agent::auto_trade(app.handle().clone());
             Ok(())
         })
-        // Closing the window keeps Edart (and trading) running in the
-        // menu bar; Quit Edart ends it.
+        // Closing the window keeps Monemetrics (and trading) running in the
+        // menu bar; Quit Monemetrics ends it.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -481,6 +492,7 @@ pub fn run() {
             agent_stop,
             agent_say,
             api_trade_start,
+            api_sell,
             agent_clear,
             // Trading rails.
             trading::trading_get,
@@ -502,7 +514,7 @@ pub fn run() {
         .expect("failed to start the application")
         .run(|app, event| match event {
             // Quitting from the app menu (⌘Q) or the Dock: restore sleep
-            // and mark the session closed. Quit Edart in the menu bar does
+            // and mark the session closed. Quit Monemetrics in the menu bar does
             // this itself before exiting.
             tauri::RunEvent::ExitRequested { .. } => awake::quit(app),
             #[cfg(target_os = "macos")]

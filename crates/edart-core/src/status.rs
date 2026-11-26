@@ -16,18 +16,18 @@ pub struct BluetoothStatus {
     pub advertising: bool,
     /// An iPhone is listening to at least one input report.
     pub subscribed: bool,
-    /// An iPhone has read or written one of Edart's characteristics: it
-    /// found Edart and is pairing, even if it has not subscribed yet.
+    /// An iPhone has read or written one of Monemetrics's characteristics: it
+    /// found Monemetrics and is pairing, even if it has not subscribed yet.
     pub phone_seen: bool,
-    /// The user paused Edart: its keyboard-and-mouse services are taken
+    /// The user paused Monemetrics: its keyboard-and-mouse services are taken
     /// down so the iPhone is free, but the pairing is kept for Resume.
     pub paused: bool,
-    /// The iPhone read Edart's setup but never started listening: it is
-    /// holding an old copy from before Edart was reinstalled, and Edart
+    /// The iPhone read Monemetrics's setup but never started listening: it is
+    /// holding an old copy from before Monemetrics was reinstalled, and Monemetrics
     /// has told it to look again.
     pub refreshing: bool,
-    /// The name the iPhone lists Edart under: the Mac's computer name, not
-    /// "Edart" (iOS shows the device, not the app).
+    /// The name the iPhone lists Monemetrics under: the Mac's computer name, not
+    /// "Monemetrics" (iOS shows the device, not the app).
     pub mac_name: Option<String>,
     /// Services macOS refused, by UUID.
     pub failed_services: Vec<String>,

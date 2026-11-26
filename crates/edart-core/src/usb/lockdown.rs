@@ -1,5 +1,5 @@
 //! Lockdown service messages: a 4-byte big-endian length, then a property
-//! list. Used for the one lockdown service Edart talks to itself,
+//! list. Used for the one lockdown service Monemetrics talks to itself,
 //! `com.apple.amfi.lockdown`, which controls Developer Mode.
 //!
 //! The actions are the ones Xcode sends (documented by pymobiledevice3's

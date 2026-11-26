@@ -14,13 +14,13 @@ pub const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26"];
 pub const SERVER_NAME: &str = "edart";
 
 /// Told to the model when it connects.
-pub const INSTRUCTIONS: &str = "Edart lets you see and control the user's real iPhone. \
+pub const INSTRUCTIONS: &str = "Monemetrics lets you see and control the user's real iPhone. \
 Start with `screenshot`: you cannot act on a screen you have not seen. Coordinates for `tap`, \
 `double_tap`, `long_press` and `swipe` are pixels of the most recent screenshot, measured from \
 its top-left corner. Do one action at a time, then take another screenshot to check what \
 happened before the next one; use `wait` if the screen is still changing. `type_text` types \
 into whatever has focus, so tap a text field first. `press_home` returns to the Home Screen. \
-If a tool reports that the iPhone is not connected, tell the user to open Edart and finish its \
+If a tool reports that the iPhone is not connected, tell the user to open Monemetrics and finish its \
 setup. This is a real device: do not buy, send, delete or change settings unless the user \
 asked for exactly that.";
 
@@ -116,7 +116,7 @@ impl<P: Phone> Server<P> {
                         "capabilities": { "tools": {} },
                         "serverInfo": {
                             "name": SERVER_NAME,
-                            "title": "Edart",
+                            "title": "Monemetrics",
                             "version": env!("CARGO_PKG_VERSION"),
                         },
                         "instructions": INSTRUCTIONS,
@@ -129,7 +129,7 @@ impl<P: Phone> Server<P> {
             _ => error_response(
                 id,
                 METHOD_NOT_FOUND,
-                &format!("Edart has no method \"{method}\"."),
+                &format!("Monemetrics has no method \"{method}\"."),
             ),
         })
     }

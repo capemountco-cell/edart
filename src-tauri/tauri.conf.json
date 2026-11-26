@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Edart",
+  "productName": "Monemetrics",
   "version": "../package.json",
   "identifier": "com.capemountco.edart",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Edart",
+        "title": "Monemetrics",
         "width": 1000,
         "height": 700,
         "minWidth": 400,
@@ -37,7 +37,7 @@
     ],
     "category": "Utility",
     "copyright": "",
-    "shortDescription": "Give your AI agent your iPhone.",
+    "shortDescription": "Trades 15-minute crypto markets on Kalshi for you.",
     "macOS": {
       "minimumSystemVersion": "12.0",
       "entitlements": "entitlements.plist",

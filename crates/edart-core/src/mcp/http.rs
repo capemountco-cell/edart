@@ -26,14 +26,14 @@ use std::time::{Duration, Instant};
 use super::server::{error_response, Server, INVALID_REQUEST, PROTOCOL_VERSIONS};
 use super::Phone;
 
-/// The port Edart listens on, and the last one it tries when that and the
+/// The port Monemetrics listens on, and the last one it tries when that and the
 /// ones after it are taken.
 pub const DEFAULT_PORT: u16 = 7391;
 pub const LAST_PORT: u16 = 7399;
 pub const PATH: &str = "/mcp";
 /// Largest request body accepted.
 pub const MAX_BODY: usize = 1024 * 1024;
-/// Sent as the `Server` header, so the stdio bridge can tell Edart from
+/// Sent as the `Server` header, so the stdio bridge can tell Monemetrics from
 /// another program that happens to hold the port.
 pub const SERVER_HEADER: &str = "edart-mcp";
 
@@ -136,7 +136,10 @@ fn accept_loop(listener: TcpListener, handler: Arc<dyn Handler>, stop: Arc<Atomi
         let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
         if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
             active.fetch_sub(1, Ordering::SeqCst);
-            finish(&stream, &Reply::refuse(503, "Edart is busy. Try again."));
+            finish(
+                &stream,
+                &Reply::refuse(503, "Monemetrics is busy. Try again."),
+            );
             continue;
         }
         let slot = Slot(active.clone());
@@ -408,7 +411,7 @@ fn read_request(incoming: &mut Incoming) -> Result<Vec<u8>, Reply> {
         if !host_allowed(host) {
             return Err(Reply::refuse(
                 403,
-                "Edart only answers requests addressed to this Mac.",
+                "Monemetrics only answers requests addressed to this Mac.",
             ));
         }
     }
@@ -416,7 +419,7 @@ fn read_request(incoming: &mut Incoming) -> Result<Vec<u8>, Reply> {
         if !origin_allowed(origin) {
             return Err(Reply::refuse(
                 403,
-                "Edart does not answer requests from web pages.",
+                "Monemetrics does not answer requests from web pages.",
             ));
         }
     }

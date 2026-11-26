@@ -6,7 +6,7 @@
 //!
 //! When the app is not open, the bridge still answers `initialize` and
 //! `tools/list` itself, so the client keeps the connection and its tool
-//! list, and every tool call says "open Edart" until the app appears.
+//! list, and every tool call says "open Monemetrics" until the app appears.
 
 use std::io::{self, BufRead, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
@@ -21,7 +21,8 @@ use super::server::{error_response, Server};
 use super::{CallLog, ControlLink, Frame, Phone, PhoneStatus};
 use crate::gesture::{Gesture, Screen};
 
-pub const NOT_RUNNING: &str = "Edart isn't open. Open the Edart app on this Mac, then try again.";
+pub const NOT_RUNNING: &str =
+    "Monemetrics isn't open. Open the Monemetrics app on this Mac, then try again.";
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 /// Longer than the slowest tool call (a 10 s press) by a wide margin.
@@ -38,8 +39,8 @@ pub enum Posted {
     Refused(u16),
 }
 
-/// POST `body` to Edart on `port`. `Err` when nothing answers there, or
-/// when what answers is not Edart.
+/// POST `body` to Monemetrics on `port`. `Err` when nothing answers there, or
+/// when what answers is not Monemetrics.
 pub fn post(port: u16, body: &str) -> io::Result<Posted> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT)?;
@@ -56,7 +57,7 @@ pub fn post(port: u16, body: &str) -> io::Result<Posted> {
     let mut response = Vec::new();
     stream.read_to_end(&mut response)?;
 
-    let not_edart = || io::Error::new(io::ErrorKind::InvalidData, "not Edart");
+    let not_edart = || io::Error::new(io::ErrorKind::InvalidData, "not Monemetrics");
     let split = response
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
@@ -110,7 +111,7 @@ impl Phone for Closed {
 /// Forwards messages to the app, finding it again if it restarts.
 pub struct Bridge {
     ports: RangeInclusive<u16>,
-    /// Where Edart answered last.
+    /// Where Monemetrics answered last.
     port: Option<u16>,
     offline: Server<Closed>,
 }
@@ -145,7 +146,7 @@ impl Bridge {
             Some(Posted::Reply(reply)) => Some(one_line(reply)),
             Some(Posted::Accepted) => None,
             Some(Posted::Refused(status)) => request_id(message).map(|id| {
-                let why = format!("Edart refused the request (HTTP {status}).");
+                let why = format!("Monemetrics refused the request (HTTP {status}).");
                 error_response(id, -32000, &why).to_string()
             }),
             None => self.answer_offline(message),

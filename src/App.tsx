@@ -7,22 +7,23 @@ import { nativeAvailable } from "./lib/native";
 import { useEdart, useNarrow } from "./lib/useEdart";
 import { Connectors } from "./screens/Connectors";
 import { Control, StatusPill } from "./screens/Control";
-import { Live } from "./screens/Live";
+import { Now } from "./screens/Now";
 import { Performance } from "./screens/Performance";
 import { Phones } from "./screens/Phones";
 import { Preferences } from "./screens/Preferences";
 import { Setup } from "./screens/Setup";
-import { Signals } from "./screens/Signals";
+import { Today } from "./screens/Today";
 import { Trading } from "./screens/Trading";
 
 /**
- * The screens. The first five are the trading terminal ("trading" is
- * Limits, "preferences" is Settings); the rest are the iPhone tools.
+ * The screens. The first five are trading ("history" is the old
+ * Performance table, "trading" is Limits, reached from Settings,
+ * "preferences" is Settings); the rest are the iPhone tools.
  */
 export type Route =
-  | "live"
-  | "signals"
-  | "performance"
+  | "now"
+  | "today"
+  | "history"
   | "trading"
   | "preferences"
   | "control"
@@ -32,9 +33,9 @@ export type Route =
   | "rails";
 
 const ROUTES: Route[] = [
-  "live",
-  "signals",
-  "performance",
+  "now",
+  "today",
+  "history",
   "trading",
   "preferences",
   "control",
@@ -55,7 +56,14 @@ export function App() {
   const narrow = useNarrow(NARROW_PX);
   const [route, setRoute] = useState<Route>(() => {
     const asked = app.demo ? demoParam("screen") : null;
-    return isRoute(asked) ? asked : "live";
+    // Older demo names still work.
+    const named =
+      asked === "watching" || asked === "live" || asked === "signals"
+        ? "now"
+        : asked === "performance"
+          ? "history"
+          : asked;
+    return isRoute(named) ? named : "now";
   });
 
   return (
@@ -67,11 +75,13 @@ export function App() {
         toolsStatus={narrow ? <StatusPill app={app} name /> : null}
       />
 
-      <main className={`main ${isIphoneTool(route) ? "" : "t-main"}`}>
+      <main
+        className={`main ${isIphoneTool(route) ? "" : route === "now" || route === "today" ? "mm-main" : "t-main"}`}
+      >
         {!nativeAvailable() && !app.demo && (
           <p className="banner" role="status">
             This is the app’s page in a browser, so nothing is connected. Open
-            the Edart app, or add ?demo to the address to see sample data.
+            the Monemetrics app, or add ?demo to the address to see sample data.
           </p>
         )}
         {app.loadError && (
@@ -79,13 +89,13 @@ export function App() {
             {app.loadError}
           </p>
         )}
-        {route === "live" && <Live app={app} go={setRoute} />}
-        {route === "signals" && <Signals app={app} />}
-        {route === "performance" && <Performance app={app} />}
+        {route === "now" && <Now app={app} go={setRoute} />}
+        {route === "today" && <Today app={app} />}
+        {route === "history" && <Performance app={app} />}
         {route === "trading" && (
           <Trading app={app} go={setRoute} part="limits" />
         )}
-        {route === "preferences" && <Preferences app={app} />}
+        {route === "preferences" && <Preferences app={app} go={setRoute} />}
         {route === "control" && (
           <Control app={app} narrow={narrow} go={setRoute} />
         )}

@@ -92,7 +92,7 @@ export function Trading({
     setError(null);
     try {
       await app.startApi();
-      go("live");
+      go("now");
     } catch (cause) {
       setError(errorText(cause));
     } finally {
@@ -128,7 +128,7 @@ export function Trading({
         <p className="lede">
           {rails
             ? "Rules this Mac enforces before any tap reaches the iPhone. They cap what can be lost in a day. They don’t make the agent a good trader: its reading of a market can be wrong, and a buy can lose its whole amount."
-            : "What Edart may spend. Every buy is this amount, and a day stops at these totals. They cap what can be lost in a day; they don’t make any trade a good one, and a buy can lose its whole amount."}
+            : "What Monemetrics may spend. Every buy is this amount, and a day stops at these totals. They cap what can be lost in a day; they don’t make any trade a good one, and a buy can lose its whole amount."}
         </p>
       </header>
 
@@ -186,7 +186,8 @@ export function Trading({
               Trades the 15-minute crypto markets through Kalshi’s API with the
               key saved on your backend: no iPhone, no screenshots. Buys and
               sells go through on their own within these limits. It starts by
-              itself when Edart opens and keeps going until you press Stop.
+              itself when Monemetrics opens and keeps going until you press
+              Stop.
             </p>
           </div>
           {error && (
@@ -265,7 +266,7 @@ export function Trading({
             title="Amount per buy"
             text={
               rails
-                ? "The order sheet must read exactly this before the slide. Anything else, or an amount Edart can’t read for certain, is refused. $0.01 to $5.00."
+                ? "The order sheet must read exactly this before the slide. Anything else, or an amount Monemetrics can’t read for certain, is refused. $0.01 to $5.00."
                 : "What each buy spends. $0.01 to $5.00."
             }
             prefix="$"
@@ -338,21 +339,22 @@ export function Trading({
             : "Changes hold from the next look at the market on, even during a run."}
         </p>
         <p className="fine">
-          Your Edart backend can also set Amount per buy, Most buys per day
+          Your Monemetrics backend can also set Amount per buy, Most buys per
+          day
           {rails
             ? ", Most spent per day and Steps per run"
             : " and Most spent per day"}
-          . Edart checks it every minute, and its values replace these, always
-          within the limits above.
+          . Monemetrics checks it every minute, and its values replace these,
+          always within the limits above.
         </p>
         {rails && otherApp && (
           <p className="notice-line" role="note">
             <AlertIcon size={18} />
             <span>
-              Edart knows Kalshi’s screens. In {trading.app}, only screens that
-              show its name can be used, and a buy goes through only where Edart
-              can read a “Slide to buy” order and its amount. Any other buy is
-              blocked.
+              Monemetrics knows Kalshi’s screens. In {trading.app}, only screens
+              that show its name can be used, and a buy goes through only where
+              Monemetrics can read a “Slide to buy” order and its amount. Any
+              other buy is blocked.
             </span>
           </p>
         )}
@@ -453,7 +455,7 @@ export function Trading({
             </ul>
           )}
           <p className="fine">
-            A buy is counted when Edart sends the slide, whether or not{" "}
+            A buy is counted when Monemetrics sends the slide, whether or not{" "}
             {trading.app} then fills it, so the count can run ahead of your real
             trades but never behind.
           </p>

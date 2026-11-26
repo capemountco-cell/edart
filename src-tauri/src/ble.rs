@@ -33,7 +33,7 @@ use objc2_foundation::{NSArray, NSData, NSDictionary, NSError, NSString};
 /// reports go stale fast; replaying old ones only makes the pointer jump.
 const MAX_PENDING: usize = 64;
 /// How long a phone that read HID Information gets to start listening
-/// before Edart decides it is holding an old setup.
+/// before Monemetrics decides it is holding an old setup.
 const STALE_CHECK: Duration = Duration::from_secs(4);
 /// Least time between two Service Changed nudges to the same phone.
 const NUDGE_EVERY: Duration = Duration::from_secs(30);
@@ -108,7 +108,7 @@ struct Peripheral {
     /// Phones that read HID Information, checked again after
     /// [`STALE_CHECK`] to see whether they started listening.
     watching: HashMap<String, Retained<CBCentral>>,
-    /// This launch's Database Hash, so a reinstalled Edart looks new.
+    /// This launch's Database Hash, so a reinstalled Monemetrics looks new.
     db_hash: [u8; 16],
     /// macOS refused Generic Attribute with the hash; publish it without.
     hash_refused: bool,
@@ -641,7 +641,7 @@ fn on_subscription(central: &CBCentral, ch: &CBCharacteristic, subscribed: bool)
             }
         });
         if refreshed {
-            log("the iPhone refreshed its copy of Edart and is listening");
+            log("the iPhone refreshed its copy of Monemetrics and is listening");
         }
     }
 }
@@ -671,7 +671,7 @@ fn on_writes(requests: &NSArray<CBATTRequest>) {
 
 /// A phone that read HID Information should subscribe to input within a
 /// moment. Check again after [`STALE_CHECK`]; one that still has not is
-/// holding an old copy of Edart's services (typically after Edart was
+/// holding an old copy of Monemetrics's services (typically after Monemetrics was
 /// reinstalled) and is told to look again.
 fn watch_for_stale_setup(central: Retained<CBCentral>) {
     let id = unsafe { central.identifier().UUIDString() }.to_string();

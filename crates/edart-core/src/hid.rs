@@ -5,7 +5,7 @@
 //! (MIT, <https://github.com/Heresyouyou/Mac_iPhone_touch>), which took them
 //! from iPhone Use (MIT). They are verified on real iPhones, and iOS caches
 //! them in its pairing record: change a single byte and the phone shows
-//! "connected" with no pointer until the user forgets and re-pairs Edart.
+//! "connected" with no pointer until the user forgets and re-pairs Monemetrics.
 //! The tests below pin the exact bytes.
 
 /// Keyboard: 8 bytes, modifiers + reserved + six key codes.

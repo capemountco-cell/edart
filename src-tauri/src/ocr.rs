@@ -47,7 +47,8 @@ static LAST: Mutex<Option<(u64, OcrFrame)>> = Mutex::new(None);
 /// Read the text on the newest frame of the mirror. An error means the
 /// screen cannot be checked.
 pub fn read() -> Result<OcrFrame, String> {
-    let (frame, seq, age) = mirror::frame().ok_or("the iPhone’s screen isn’t showing in Edart")?;
+    let (frame, seq, age) =
+        mirror::frame().ok_or("the iPhone’s screen isn’t showing in Monemetrics")?;
     if age > MAX_AGE {
         return Err(format!(
             "the picture of the iPhone’s screen is {} seconds old",

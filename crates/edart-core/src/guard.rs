@@ -1,5 +1,5 @@
 //! The trading rails: what the agent (or anyone driving the phone through
-//! Edart) may do while trading mode is on.
+//! Monemetrics) may do while trading mode is on.
 //!
 //! Before a gesture is sent, the text on the iPhone's screen is read on
 //! this Mac and the gesture is judged against it here. The model is never
@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 /// How a gesture refused because the screen couldn't be read begins. Such a
 /// refusal is passing (the mirror dropped, say), so it doesn't end a
 /// trading session.
-pub const SCREEN_UNREADABLE: &str = "Edart can’t read the iPhone’s screen";
+pub const SCREEN_UNREADABLE: &str = "Monemetrics can’t read the iPhone’s screen";
 
 use crate::gesture::{Gesture, Screen};
 use crate::ledger::{Counters, EventKind, Ledger, LedgerEvent, Now, Side};
@@ -909,7 +909,7 @@ fn decide_buy(
     let stake = limits.stake_cents;
     let ScreenKind::KalshiOrderSheet { side, amount } = &reading.kind else {
         return block(
-            "This looks like it would place an order, and Edart can’t check the amount on this screen",
+            "This looks like it would place an order, and Monemetrics can’t check the amount on this screen",
         );
     };
     if !reading.names_market(&limits.market) {
@@ -921,7 +921,7 @@ fn decide_buy(
     match amount {
         None => {
             return block(format!(
-                "Edart can’t read the order amount for certain, so the buy was refused (it must be exactly {})",
+                "Monemetrics can’t read the order amount for certain, so the buy was refused (it must be exactly {})",
                 dollars(stake)
             ))
         }

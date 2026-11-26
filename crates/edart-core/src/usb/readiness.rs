@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 
-/// The oldest iOS whose developer services Edart can reach this way.
+/// The oldest iOS whose developer services Monemetrics can reach this way.
 pub const MIN_IOS_MAJOR: u32 = 17;
 
 /// What lockdown says about the cable link to the phone.
@@ -208,7 +208,7 @@ impl UsbFacts {
     }
 
     /// After the phone restarts with Developer Mode armed, it asks the
-    /// person to confirm. Edart answers for them once, which works when the
+    /// person to confirm. Monemetrics answers for them once, which works when the
     /// phone has no passcode; with one, the person confirms on the phone.
     pub fn should_confirm_developer_mode(&self) -> bool {
         self.developer_mode_step == DeveloperModeStep::Armed

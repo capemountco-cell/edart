@@ -33,7 +33,7 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(90);
 static STATUS: Mutex<Option<AgentStatus>> = Mutex::new(None);
 static STOP: AtomicBool = AtomicBool::new(false);
 /// The user pressed Stop: trading isn't started again by itself until
-/// they press Start or open Edart again.
+/// they press Start or open Monemetrics again.
 static USER_STOPPED: AtomicBool = AtomicBool::new(false);
 
 fn update(app: &AppHandle, f: impl FnOnce(&mut AgentStatus)) {
@@ -180,7 +180,7 @@ pub fn user_stop(app: &AppHandle) {
 const AUTO_TRADE_EVERY_MS: u64 = 15_000;
 
 /// Keep an API trading run going without the user pressing anything: start
-/// one when Edart opens (once a token is saved) and start it again whenever
+/// one when Monemetrics opens (once a token is saved) and start it again whenever
 /// it isn't running (after a wake from sleep, a crash of the run, anything)
 /// unless the user pressed Stop.
 pub fn auto_trade(app: AppHandle) {
@@ -218,7 +218,7 @@ pub fn auto_trade(app: AppHandle) {
 /// until Stop.
 pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
     if settings.token.is_none() {
-        return Err("Add your Edart token in Settings first.".into());
+        return Err("Add your Monemetrics token in Settings first.".into());
     }
     {
         let mut guard = STATUS.lock().unwrap_or_else(|e| e.into_inner());
@@ -240,7 +240,7 @@ pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
         update(&app, |s| {
             s.push(Entry::Problem {
                 text: format!(
-                    "Keeping your Mac awake while Edart trades ({}). Change it from Edart’s menu bar item.",
+                    "Keeping your Mac awake while Monemetrics trades ({}). Change it from Monemetrics’s menu bar item.",
                     mode.label()
                 ),
             })
@@ -303,6 +303,47 @@ fn api_tick(
     if response.status != 200 {
         return Err(format!("the trading step answered {}", response.status));
     }
+    Ok(parsed)
+}
+
+/// Sell the whole held position now, through the backend (the Now
+/// screen's Sell now button). Blocking: run it off the main thread.
+pub fn sell_now(app: &AppHandle, ticker: Option<String>) -> Result<apirun::SellResponse, String> {
+    let settings = crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))?;
+    let token = settings.token.as_deref().unwrap_or_default();
+    if token.is_empty() {
+        return Err("Add your Monemetrics token in Settings first.".into());
+    }
+    let body =
+        serde_json::to_vec(&apirun::sell_body(ticker.as_deref())).map_err(|e| e.to_string())?;
+    let response = http::request(
+        "POST",
+        &settings.sell_url(),
+        &[
+            ("content-type", "application/json"),
+            ("x-edart-token", token),
+        ],
+        Some(&body),
+        Duration::from_secs(30),
+        None,
+    )?;
+    if response.status == 404 {
+        return Err(
+            "This backend can’t sell from the app yet. Sell in the Kalshi app for now.".into(),
+        );
+    }
+    let parsed: apirun::SellResponse = serde_json::from_str(&response.body).map_err(|_| {
+        format!(
+            "the sell step answered {} without a readable reply",
+            response.status
+        )
+    })?;
+    let line = parsed.message();
+    update(app, |s| {
+        s.push(Entry::Note {
+            text: format!("You pressed Sell now. {line}"),
+        })
+    });
     Ok(parsed)
 }
 
@@ -426,7 +467,8 @@ struct Seen {
 fn ask(run: &Run, settings: &Settings) -> Result<(agent::StepResponse, Seen), StepFailure> {
     let (frame, seq, _age) = mirror::frame().ok_or_else(|| {
         StepFailure::Network(
-            "Edart can’t see the iPhone’s screen. Check the cable and unlock the iPhone".into(),
+            "Monemetrics can’t see the iPhone’s screen. Check the cable and unlock the iPhone"
+                .into(),
         )
     })?;
     let screen = Screen {
@@ -436,7 +478,7 @@ fn ask(run: &Run, settings: &Settings) -> Result<(agent::StepResponse, Seen), St
     let jpeg = jpeg::encode(&frame, SCREENSHOT_QUALITY)
         .ok_or_else(|| StepFailure::Rejected("the screenshot couldn’t be encoded".into()))?;
     // The text of the very frame that is sent, so "element 12" means
-    // the same to the model and to Edart. Without it the model still
+    // the same to the model and to Monemetrics. Without it the model still
     // has the picture.
     let elements = ocr::read_frame(&frame, seq)
         .map(|text| ground::elements(&text, screen))

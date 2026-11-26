@@ -179,9 +179,9 @@ pub fn open_app(
 
     hands.perform(&Gesture::PressHome, screen)?;
     hands.wait_ms(SETTLE_MS);
-    let home = hands
-        .read_screen()
-        .map_err(|why| format!("Edart couldn’t read the Home Screen to find {name} ({why})"))?;
+    let home = hands.read_screen().map_err(|why| {
+        format!("Monemetrics couldn’t read the Home Screen to find {name} ({why})")
+    })?;
     // A label has its icon above it, so it cannot be at the very top.
     let icon = home.width * 0.155;
     if let Some(label) = find_named(&home, name, |l| l.y > icon) {
@@ -212,9 +212,9 @@ pub fn open_app(
         screen,
     )?;
     hands.wait_ms(RESULTS_MS);
-    let results = hands
-        .read_screen()
-        .map_err(|why| format!("Edart couldn’t read the search results for {name} ({why})"))?;
+    let results = hands.read_screen().map_err(|why| {
+        format!("Monemetrics couldn’t read the search results for {name} ({why})")
+    })?;
     // Results are listed above the keyboard; the search field, which
     // also shows the name, is at the very top or just above the keys.
     let top = results.height * 0.08;
