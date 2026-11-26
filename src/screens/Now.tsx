@@ -16,6 +16,7 @@ import {
   thoughts,
   winningSide,
   moneyBadge,
+  morningPauseLocal,
   moneyTone,
 } from "../lib/plain";
 import {
@@ -353,7 +354,8 @@ function Watching({ app, go }: { app: Edart; go: (route: Route) => void }) {
         <h2 className="mm-h2">How Monemetrics decides, in three rules</h2>
         <p>
           <strong>Buy</strong> only at a real discount after fees, with at least
-          5 minutes left.
+          5 minutes left, and not between {morningPauseLocal(app.now)} (6am–12pm
+          Eastern, when sharp morning moves make it lose).
         </p>
         <p>
           <strong>Sell</strong> when the price catches up with what it's worth,

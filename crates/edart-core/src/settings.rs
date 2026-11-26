@@ -96,6 +96,22 @@ impl Settings {
         format!("{}/api/kalshi/sell", self.api_base())
     }
 
+    /// The backend's trade history: closed trades over the last `days`
+    /// days, grouped by day in the time zone `tz` (an IANA name).
+    pub fn history_url(&self, days: u32, tz: &str) -> String {
+        let tz: String = tz
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-' | '+'))
+            .take(64)
+            .collect();
+        format!(
+            "{}/api/kalshi/history?days={}&tz={}",
+            self.api_base(),
+            days.clamp(1, 365),
+            tz.replace('+', "%2B")
+        )
+    }
+
     /// Where the backend's trading limits are read.
     pub fn limits_url(&self) -> String {
         format!("{}/api/trading/limits", self.api_base())
@@ -253,6 +269,20 @@ mod tests {
             api_base: api_base.map(str::to_string),
             ..SettingsChange::default()
         }
+    }
+
+    #[test]
+    fn the_history_url_keeps_its_days_and_time_zone_tidy() {
+        let s = Settings::default();
+        let url = s.history_url(7, "America/Los_Angeles");
+        assert!(
+            url.ends_with("/api/kalshi/history?days=7&tz=America/Los_Angeles"),
+            "{url}"
+        );
+        assert!(s.history_url(0, "UTC").contains("days=1&"));
+        assert!(s.history_url(9999, "UTC").contains("days=365&"));
+        // Nothing that could break out of the query string.
+        assert!(s.history_url(30, "x&y=1#z").ends_with("tz=xy1z"));
     }
 
     #[test]

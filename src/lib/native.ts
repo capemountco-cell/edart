@@ -471,6 +471,35 @@ export interface SellAnswer {
   error: string | null;
 }
 
+/** One day of the trade history: Kalshi's numbers, fees included. */
+export interface HistoryDay {
+  /** "YYYY-MM-DD" in the asked time zone. */
+  date: string;
+  profitCents: number;
+  feesCents: number;
+  trades: number;
+  wins: number;
+  losses: number;
+}
+
+/** The backend's trade history (GET /api/kalshi/history). */
+export interface HistoryAnswer {
+  trades: TodayTrade[];
+  days: HistoryDay[];
+  totals: {
+    profitCents: number;
+    feesCents: number;
+    trades: number;
+    wins: number;
+    losses: number;
+  };
+  balanceCents: number | null;
+}
+
+/** Closed trades over the last `days` days, by day in the time zone `tz`. */
+export const loadHistory = (days: number, tz: string) =>
+  call<HistoryAnswer>("api_history", { days, tz });
+
 /** Sell the whole held position now, at today's best price. */
 export const sellNow = (ticker: string | null) =>
   call<SellAnswer>("api_sell", { ticker });

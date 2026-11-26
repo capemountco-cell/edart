@@ -347,6 +347,38 @@ pub fn sell_now(app: &AppHandle, ticker: Option<String>) -> Result<apirun::SellR
     Ok(parsed)
 }
 
+/// The trade history from the backend (Kalshi's own records): closed
+/// trades over the last `days` days, by day in the time zone `tz`. Passed
+/// to the screen as it comes; the screen reads it field by field.
+pub fn history(days: u32, tz: &str, app: &AppHandle) -> Result<serde_json::Value, String> {
+    let settings = crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))?;
+    let token = settings.token.as_deref().unwrap_or_default();
+    if token.is_empty() {
+        return Err("Add your Monemetrics token in Settings first.".into());
+    }
+    let response = http::request(
+        "GET",
+        &settings.history_url(days, tz),
+        &[("x-edart-token", token)],
+        None,
+        Duration::from_secs(45),
+        None,
+    )?;
+    if response.status == 404 {
+        return Err("This backend has no trade history yet.".into());
+    }
+    let value: serde_json::Value = serde_json::from_str(&response.body).map_err(|_| {
+        format!(
+            "the history answered {} without a readable reply",
+            response.status
+        )
+    })?;
+    if let Some(e) = value.get("error").and_then(|e| e.as_str()) {
+        return Err(format!("Couldn’t load the history: {e}"));
+    }
+    Ok(value)
+}
+
 /// One answer of the trading step, in the agent chat and on the trading
 /// screens. `approved`: it was asked to place the order proposed before.
 fn api_seen(app: &AppHandle, n: u32, response: &apirun::TickResponse, approved: bool) {
