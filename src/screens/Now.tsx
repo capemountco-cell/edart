@@ -15,6 +15,8 @@ import {
   subline,
   thoughts,
   winningSide,
+  moneyBadge,
+  moneyTone,
 } from "../lib/plain";
 import {
   dollars,
@@ -115,14 +117,8 @@ function Holding({ app, go }: { app: Edart; go: (route: Route) => void }) {
   return (
     <div className="mm-page">
       <Lead
-        badge={
-          wins === null
-            ? "Right at the line"
-            : wins
-              ? "You're winning right now"
-              : "You're behind right now"
-        }
-        tone={wins === null ? "calm" : wins ? "win" : "lose"}
+        badge={moneyBadge(money.diffCents, wins)}
+        tone={moneyTone(money.diffCents, wins)}
         when={`${money.coin} · market ${endsLine(market.closeTime, left)}`}
         title={headlineText}
         text={subline(snap)}

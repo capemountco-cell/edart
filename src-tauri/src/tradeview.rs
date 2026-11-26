@@ -89,8 +89,8 @@ fn feed_wanted(app: &AppHandle) -> bool {
     shown || with(app, |view| view.running())
 }
 
-/// One reading of the price: Coinbase, or Kraken when it doesn't answer.
-fn read_price() -> Option<f64> {
+/// One reading of a coin's price: Coinbase, or Kraken when it doesn't answer.
+fn read_price(coin: &str) -> Option<f64> {
     const TIMEOUT: Duration = Duration::from_secs(4);
     let get = |url: &str| {
         http::request(
@@ -104,9 +104,14 @@ fn read_price() -> Option<f64> {
         .ok()
         .filter(|r| r.status == 200)
     };
-    get(pricefeed::COINBASE_URL)
+    pricefeed::coinbase_url(coin)
+        .and_then(|url| get(&url))
         .and_then(|r| pricefeed::coinbase(&r.body))
-        .or_else(|| get(pricefeed::KRAKEN_URL).and_then(|r| pricefeed::kraken(&r.body)))
+        .or_else(|| {
+            pricefeed::kraken_url(coin)
+                .and_then(|url| get(&url))
+                .and_then(|r| pricefeed::kraken(&r.body))
+        })
 }
 
 /// Follow the coin's price about once a second while something needs it,
@@ -119,8 +124,10 @@ pub fn follow_price(app: AppHandle) {
         .spawn(move || loop {
             let began = Instant::now();
             if feed_wanted(&app) {
-                if let Some(price) = read_price() {
-                    update(&app, |view| view.price(clock::now(), price));
+                // The coin of the market on screen: the feed follows it.
+                let coin = with(&app, |view| view.feed_coin());
+                if let Some(price) = read_price(&coin) {
+                    update(&app, |view| view.price(clock::now(), price, &coin));
                 }
             }
             let every = Duration::from_millis(pricefeed::EVERY_MS);

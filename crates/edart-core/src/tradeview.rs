@@ -532,9 +532,11 @@ impl TradeView {
         };
         let ticker = state.ticker.clone().or_else(|| response.ticker.clone());
         if ticker.is_some() && ticker != self.ticker {
-            // A new market: its chart starts empty.
+            // A new market: its chart starts empty, and a live price read
+            // for another coin no longer applies.
             self.points.clear();
             self.spots.clear();
+            self.live = None;
             self.ticker = ticker;
         }
         if let Some(spot) = state.spot {
@@ -572,10 +574,23 @@ impl TradeView {
     /// A reading of the coin's price from the live feed, between trading
     /// steps. It moves the charts and the big number; nothing is decided
     /// on it.
-    pub fn price(&mut self, now: Now, value: f64) {
-        if value.is_finite() && value > 0.0 {
+    ///
+    /// `coin` is the coin the reading is for: one for another coin (the
+    /// market switched while it was being read) is dropped, so a ZEC price
+    /// never lands on an Ethereum market's chart.
+    pub fn price(&mut self, now: Now, value: f64, coin: &str) {
+        if value.is_finite() && value > 0.0 && coin.eq_ignore_ascii_case(&self.feed_coin()) {
             self.spot(now.unix, value);
         }
+    }
+
+    /// The coin the live feed should read: the current market's, else ZEC.
+    pub fn feed_coin(&self) -> String {
+        self.market
+            .as_ref()
+            .and_then(|m| m.coin.clone())
+            .filter(|c| !c.trim().is_empty())
+            .unwrap_or_else(|| "ZEC".into())
     }
 
     fn spot(&mut self, unix: i64, value: f64) {
@@ -1218,9 +1233,12 @@ mod tests {
         // The live feed's readings join the steps', once a second, and
         // start over with the market like the points do.
         assert_eq!(snap.spots.len(), 1);
-        view.price(at(KEEP_POINTS_SECS + 8), 701.5);
-        view.price(at(KEEP_POINTS_SECS + 8), 701.6);
-        view.price(at(KEEP_POINTS_SECS + 8), f64::NAN);
+        let coin = view.feed_coin();
+        view.price(at(KEEP_POINTS_SECS + 8), 701.5, &coin);
+        view.price(at(KEEP_POINTS_SECS + 8), 701.6, &coin);
+        view.price(at(KEEP_POINTS_SECS + 8), f64::NAN, &coin);
+        // A reading for another coin never lands on this market's chart.
+        view.price(at(KEEP_POINTS_SECS + 8), 1686.0, "ETH");
         let snap = view.snapshot();
         assert_eq!(
             snap.spots,

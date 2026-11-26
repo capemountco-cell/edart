@@ -12,6 +12,30 @@ use serde_json::Value;
 pub const COINBASE_URL: &str = "https://api.exchange.coinbase.com/products/ZEC-USD/ticker";
 /// Kraken's, used when Coinbase doesn't answer.
 pub const KRAKEN_URL: &str = "https://api.kraken.com/0/public/Ticker?pair=ZECUSD";
+
+/// Coinbase's public ticker for a coin ("ZEC", "BTC", ...); None for a
+/// name that isn't a plain coin symbol.
+pub fn coinbase_url(coin: &str) -> Option<String> {
+    let coin = coin.trim().to_ascii_uppercase();
+    (!coin.is_empty() && coin.len() <= 10 && coin.chars().all(|c| c.is_ascii_alphanumeric()))
+        .then(|| format!("https://api.exchange.coinbase.com/products/{coin}-USD/ticker"))
+}
+
+/// Kraken's ticker for a coin, where Kraken's pair name is known.
+pub fn kraken_url(coin: &str) -> Option<String> {
+    let pair = match coin.trim().to_ascii_uppercase().as_str() {
+        "ZEC" => "ZECUSD",
+        "BTC" => "XBTUSD",
+        "ETH" => "ETHUSD",
+        "SOL" => "SOLUSD",
+        "XRP" => "XRPUSD",
+        "DOGE" => "XDGUSD",
+        _ => return None,
+    };
+    Some(format!(
+        "https://api.kraken.com/0/public/Ticker?pair={pair}"
+    ))
+}
 /// The least time between two requests.
 pub const EVERY_MS: u64 = 1_000;
 /// How long the screens' "I'm showing prices" lasts without being renewed.
@@ -52,6 +76,19 @@ pub fn kraken(body: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_coin_gets_its_own_tickers() {
+        assert_eq!(
+            coinbase_url("eth").as_deref(),
+            Some("https://api.exchange.coinbase.com/products/ETH-USD/ticker")
+        );
+        assert_eq!(coinbase_url("ZEC").as_deref(), Some(COINBASE_URL));
+        assert_eq!(coinbase_url("../x"), None);
+        assert_eq!(kraken_url("ZEC").as_deref(), Some(KRAKEN_URL));
+        assert!(kraken_url("BTC").unwrap().ends_with("XBTUSD"));
+        assert_eq!(kraken_url("HYPE"), None);
+    }
 
     #[test]
     fn coinbase_gives_the_middle_of_bid_and_ask() {

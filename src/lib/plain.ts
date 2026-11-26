@@ -447,3 +447,34 @@ export function minutesLeft(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/**
+ * The tag above the headline says where your money stands (worth now
+ * against what was paid), not which side of the finish line the coin is
+ * on: a bet can be on the winning side and still be worth less than it
+ * cost. Without the money numbers, it falls back to the finish line.
+ */
+export function moneyBadge(
+  diffCents: number | null,
+  wins: boolean | null,
+): string {
+  if (diffCents !== null && Number.isFinite(diffCents)) {
+    if (Math.abs(diffCents) < 0.5) return "Even right now";
+    return diffCents > 0
+      ? `You're up ${dollars(diffCents)} right now`
+      : `You're down ${dollars(-diffCents)} right now`;
+  }
+  if (wins === null) return "Right at the line";
+  return wins ? "On the winning side" : "On the losing side";
+}
+
+export function moneyTone(
+  diffCents: number | null,
+  wins: boolean | null,
+): "win" | "lose" | "calm" {
+  if (diffCents !== null && Number.isFinite(diffCents)) {
+    if (Math.abs(diffCents) < 0.5) return "calm";
+    return diffCents > 0 ? "win" : "lose";
+  }
+  return wins === null ? "calm" : wins ? "win" : "lose";
+}

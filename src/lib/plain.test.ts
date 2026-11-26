@@ -164,3 +164,16 @@ describe("plain words", () => {
     expect(cards[0]!.tag).toBe("fair");
   });
 });
+
+describe("the tag above the headline", () => {
+  it("follows the money, not the finish line", async () => {
+    const { moneyBadge, moneyTone } = await import("./plain");
+    // The Ethereum screenshot: paid $0.92, worth $0.77, coin on the winning side.
+    expect(moneyBadge(-15, true)).toBe("You're down $0.15 right now");
+    expect(moneyTone(-15, true)).toBe("lose");
+    expect(moneyBadge(205, false)).toBe("You're up $2.05 right now");
+    expect(moneyTone(0, true)).toBe("calm");
+    expect(moneyBadge(null, true)).toBe("On the winning side");
+    expect(moneyBadge(null, null)).toBe("Right at the line");
+  });
+});
