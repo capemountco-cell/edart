@@ -276,6 +276,10 @@ fn api_tick(
 /// Sell the whole held position now, through the backend (the Now
 /// screen's Sell now button). Blocking: run it off the main thread.
 pub fn sell_now(app: &AppHandle, ticker: Option<String>) -> Result<apirun::SellResponse, String> {
+    // Selling is trading too: refused, like every other order.
+    if !edart_core::trading::MAC_TRADING_ALLOWED {
+        return Err(edart_core::trading::MAC_TRADING_OFF.into());
+    }
     let settings = crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))?;
     let token = settings.token.as_deref().unwrap_or_default();
     if token.is_empty() {

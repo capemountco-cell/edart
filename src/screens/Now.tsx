@@ -1,9 +1,6 @@
-import { useState } from "react";
-
 import type { Route } from "../App";
 import { BalanceStrip } from "../components/BalanceStrip";
 import { FinishChart, Spark } from "../components/plainCharts";
-import { sellNow } from "../lib/native";
 import {
   coinCards,
   endsLine,
@@ -27,11 +24,12 @@ import {
   timeLeft,
   timeOfDay,
 } from "../lib/trade";
-import { errorText, usePriceFeed, type Edart } from "../lib/useEdart";
+import { usePriceFeed, type Edart } from "../lib/useEdart";
 
 /**
  * Now: one sentence that says what is happening, the money in three
- * numbers, a Sell now button, and the coin against its finish line. With
+ * numbers, and the coin against its finish line (no Sell: the Mac never
+ * trades). With
  * nothing held, the six coins in a sentence each.
  */
 export function Now({ app, go }: { app: Edart; go: (route: Route) => void }) {
@@ -79,34 +77,6 @@ function Holding({ app, go }: { app: Edart; go: (route: Route) => void }) {
   const price = livePrice(snap);
   const left = timeLeft(snap, app.now);
   const target = market.target;
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-
-  const sell = async () => {
-    setBusy(true);
-    try {
-      if (app.demo) {
-        setSaid(
-          `Sold for ${dollars(money.worthCents ?? 0)}. (Sample data: nothing was really sold.)`,
-        );
-      } else {
-        const answer = await sellNow(market.ticker);
-        setSaid(
-          (answer.error ?? answer.orderError)
-            ? `Couldn’t sell: ${answer.error ?? answer.orderError}`
-            : (answer.text ?? "Sold."),
-        );
-      }
-    } catch (cause) {
-      setSaid(errorText(cause));
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
-  };
-
-  const sideWord = side === "up" ? "UP" : "DOWN";
   const diff = money.diffCents;
   const gap = price !== null && target !== null ? price - target : null;
   const boughtAt =
@@ -173,57 +143,9 @@ function Holding({ app, go }: { app: Edart; go: (route: Route) => void }) {
               the line
             </div>
           </div>
-          {!asking ? (
-            <button
-              type="button"
-              className="mm-sell"
-              onClick={() => {
-                setSaid(null);
-                setAsking(true);
-              }}
-              disabled={busy}
-            >
-              {diff !== null && diff > 0
-                ? `Sell now and take ${signed(diff)}`
-                : "Sell now"}
-            </button>
-          ) : (
-            <div
-              className="mm-confirm"
-              role="group"
-              aria-label="Confirm selling"
-            >
-              <p>
-                Sell all {money.contracts.toFixed(2).replace(/\.?0+$/, "")}{" "}
-                shares of {sideWord} now
-                {money.worthCents !== null
-                  ? ` for about ${dollars(money.worthCents)}`
-                  : ""}
-                ?
-              </p>
-              <div className="mm-confirm-buttons">
-                <button
-                  type="button"
-                  className="mm-sell"
-                  onClick={() => void sell()}
-                  disabled={busy}
-                >
-                  {busy ? "Selling…" : "Yes, sell now"}
-                </button>
-                <button
-                  type="button"
-                  className="mm-quiet"
-                  onClick={() => setAsking(false)}
-                  disabled={busy}
-                >
-                  Keep it
-                </button>
-              </div>
-            </div>
-          )}
-          <p className="mm-small center" role="status">
-            {said ??
-              "One tap sells everything at today’s best price. You don’t need the Kalshi app."}
+          <p className="mm-small center">
+            The trading service decides when to sell. Monemetrics on the Mac
+            doesn’t trade.
           </p>
         </section>
 
