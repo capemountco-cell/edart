@@ -30,6 +30,7 @@ mod http;
 mod agent;
 mod awake;
 mod clock;
+mod panel;
 mod tradeview;
 mod trading;
 mod tray;
@@ -334,6 +335,25 @@ fn agent_start(app: AppHandle, goal: String) -> Result<(), String> {
     agent::start(app, &goal, current)
 }
 
+/// The menu bar panel's "Open Monemetrics".
+#[tauri::command]
+fn panel_open_app(app: AppHandle) {
+    panel::hide(&app);
+    tray::show_window(&app);
+}
+
+/// The menu bar panel's Escape key.
+#[tauri::command]
+fn panel_hide(app: AppHandle) {
+    panel::hide(&app);
+}
+
+/// The menu bar panel's "Quit Monemetrics".
+#[tauri::command]
+fn panel_quit(app: AppHandle) {
+    tray::quit(&app);
+}
+
 /// Start an API trading run (Kalshi's API; no iPhone needed).
 #[tauri::command]
 fn api_trade_start(app: AppHandle) -> Result<(), String> {
@@ -501,6 +521,9 @@ pub fn run() {
             agent_stop,
             agent_say,
             api_trade_start,
+            panel_open_app,
+            panel_hide,
+            panel_quit,
             api_sell,
             api_history,
             agent_clear,

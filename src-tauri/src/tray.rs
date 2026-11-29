@@ -1,12 +1,13 @@
-//! The menu bar item: today's profit next to the icon, and a menu to keep
-//! the Mac awake and open or quit Monemetrics. The Mac never trades (see
+//! The menu bar item: today's profit next to the icon. A left click opens
+//! the panel (see `crate::panel`); a right click shows a menu to keep the
+//! Mac awake and open or quit Monemetrics. The Mac never trades (see
 //! `edart_core::trading::MAC_TRADING_ALLOWED`), so there is no Start.
 
 use std::sync::Mutex;
 
 use edart_core::awake::{self, AwakeMode};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
 const TRAY_ID: &str = "edart-tray";
@@ -92,17 +93,20 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
+/// Restore sleep, then quit Monemetrics.
+pub fn quit(app: &AppHandle) {
+    let app = app.clone();
+    // Off the main thread: restoring sleep may ask for a password.
+    std::thread::spawn(move || {
+        crate::awake::quit(&app);
+        app.exit(0);
+    });
+}
+
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => show_window(app),
-        "quit" => {
-            let app = app.clone();
-            // Off the main thread: restoring sleep may ask for a password.
-            std::thread::spawn(move || {
-                crate::awake::quit(&app);
-                app.exit(0);
-            });
-        }
+        "quit" => quit(app),
         "login" => {
             let on = !crate::awake::state(app).starts_at_login();
             crate::awake::set_login(app, on);
@@ -125,7 +129,19 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .title(&s.title)
         .tooltip("Monemetrics")
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        // Left click: the panel. Right click: the menu.
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                rect,
+                ..
+            } = event
+            {
+                crate::panel::toggle(tray.app_handle(), rect);
+            }
+        })
         .on_menu_event(|app, event| on_menu(app, event.id.as_ref()));
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());

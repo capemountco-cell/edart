@@ -1,0 +1,285 @@
+/*
+ * The menu bar panel: a small window under the menu bar icon. The app's
+ * warm white ground, ink text, tiers in green, blue and grey.
+ */
+.mp {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #fbfaf8;
+  color: var(--mm-ink);
+  font-family: var(--mm-font);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mp-top {
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mp-wordmark {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--mm-muted);
+}
+
+.mp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--mm-win-tint);
+  color: var(--mm-win-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mm-win);
+}
+
+.mp-today {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mp-col.right {
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.mp-label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mm-muted);
+}
+
+.mp-label.small {
+  font-size: 12px;
+}
+
+.mp-big {
+  font-size: 38px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mp-big.win,
+.mp-last .win {
+  color: var(--mm-win-ink);
+}
+
+.mp-big.lose,
+.mp-last .lose,
+.mp-label.lose {
+  color: var(--mm-lose-ink);
+}
+
+.mp-count {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.mp-tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mp-split {
+  display: flex;
+  height: 10px;
+  gap: 2px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--mm-line-soft);
+}
+
+.mp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--mm-ink-2);
+}
+
+.mp-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mp-legend .db-chip {
+  width: 10px;
+  height: 10px;
+}
+
+.mp-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 8px;
+  background: #f3f1ec;
+  border-radius: 10px;
+}
+
+.mp-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 56px;
+}
+
+.mp-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+}
+
+.mp-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--mm-muted);
+}
+
+.mp-last {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mm-ink-2);
+}
+
+.mp-last > span:last-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mp-last-tier {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mp-last-tier .db-chip {
+  width: 8px;
+  height: 8px;
+}
+
+.mp-rule {
+  height: 1px;
+  background: var(--mm-line);
+}
+
+.mp-controls {
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mp-seg {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: #efede8;
+  border-radius: 9px;
+}
+
+.mp-seg button {
+  flex: 1 1 0;
+  min-height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mm-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mp-seg button[aria-checked="true"] {
+  background: #ffffff;
+  color: var(--mm-ink);
+  box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12);
+}
+
+.mp-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mp-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mm-ink);
+}
+
+.mp-menu {
+  padding: 6px 8px 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.mp-menu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mm-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mp-menu button:hover,
+.mp-menu button:focus-visible {
+  background: #efede8;
+}
+
+.mp-key {
+  color: var(--mm-muted);
+}
