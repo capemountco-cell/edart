@@ -6,6 +6,7 @@ import { demoParam } from "./lib/demo";
 import { nativeAvailable } from "./lib/native";
 import { useEdart, useNarrow } from "./lib/useEdart";
 import { Connectors } from "./screens/Connectors";
+import { Dashboard } from "./screens/Dashboard";
 import { Control, StatusPill } from "./screens/Control";
 import { Now } from "./screens/Now";
 import { History } from "./screens/History";
@@ -16,11 +17,13 @@ import { Today } from "./screens/Today";
 import { Trading } from "./screens/Trading";
 
 /**
- * The screens. The first five are trading ("history" is the old
+ * The screens. "dashboard" is home: what the bot did, by confidence tier.
+ * The next five are trading ("history" is the old
  * table, now every trade by day from Kalshi; "trading" is Limits, reached from Settings,
  * "preferences" is Settings); the rest are the iPhone tools.
  */
 export type Route =
+  | "dashboard"
   | "now"
   | "today"
   | "history"
@@ -33,6 +36,7 @@ export type Route =
   | "rails";
 
 const ROUTES: Route[] = [
+  "dashboard",
   "now",
   "today",
   "history",
@@ -63,7 +67,7 @@ export function App() {
         : asked === "performance"
           ? "history"
           : asked;
-    return isRoute(named) ? named : "now";
+    return isRoute(named) ? named : "dashboard";
   });
 
   return (
@@ -76,7 +80,7 @@ export function App() {
       />
 
       <main
-        className={`main ${isIphoneTool(route) ? "" : route === "now" || route === "today" ? "mm-main" : "t-main"}`}
+        className={`main ${isIphoneTool(route) ? "" : route === "dashboard" || route === "now" || route === "today" ? "mm-main" : "t-main"}`}
       >
         {!nativeAvailable() && !app.demo && (
           <p className="banner" role="status">
@@ -89,6 +93,7 @@ export function App() {
             {app.loadError}
           </p>
         )}
+        {route === "dashboard" && <Dashboard app={app} />}
         {route === "now" && <Now app={app} go={setRoute} />}
         {route === "today" && <Today app={app} go={setRoute} />}
         {route === "history" && <History app={app} />}

@@ -25,6 +25,7 @@ import type {
   TradeEvent,
   TradeEventKind,
   TradePoint,
+  TodayTrade,
   TradeSnapshot,
   TradingView,
   UsbStatus,
@@ -1345,3 +1346,56 @@ export const DEMO_HISTORY: HistoryAnswer = {
   },
   balanceCents: 1986,
 };
+
+/**
+ * Sample trades for the dashboard: about a month of them up to `now`,
+ * each marked with a confidence tier the way the backend will send it.
+ * Seeded, so every look at ?demo shows the same picture.
+ */
+export function demoDashboardTrades(now: number): (TodayTrade & { tier: string })[] {
+  let seed = 11;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const tiers = ["high", "medium", "low"] as const;
+  const winChance = [0.79, 0.64, 0.53] as const;
+  const coins = ["BTC", "ETH", "SOL", "XRP", "DOGE"] as const;
+  const out: (TodayTrade & { tier: string })[] = [];
+  const start = now - 30 * 86_400;
+  // A trade about every 25 minutes, busier in the afternoon.
+  for (let t = start; t < now - 120; ) {
+    const hour = new Date(t * 1000).getHours();
+    const busy = 0.6 + 0.5 * Math.sin(((hour - 8) / 24) * 2 * Math.PI);
+    t += Math.round((300 + rand() * 2700) / Math.max(0.3, busy));
+    if (t >= now - 120) break;
+    const x = rand();
+    const k = x < 0.27 ? 0 : x < 0.67 ? 1 : 2;
+    const won = rand() < winChance[k];
+    const contracts = 2 + Math.round(rand() * 8);
+    const bought = 30 + Math.round(rand() * 30);
+    const sold = won ? bought + 4 + Math.round(rand() * 20) : Math.max(1, bought - 4 - Math.round(rand() * 20));
+    const fees = Math.round(contracts * 1.5);
+    const held = 120 + Math.round(rand() * 600);
+    const coin = coins[Math.floor(rand() * coins.length) % coins.length] ?? "BTC";
+    out.push({
+      coin,
+      ticker: `KX${coin}15M-DEMO-${out.length}`,
+      side: rand() < 0.5 ? "up" : "down",
+      contracts,
+      boughtAtCents: bought,
+      soldAtCents: sold,
+      costCents: contracts * bought,
+      proceedsCents: contracts * sold,
+      feesCents: fees,
+      profitCents: contracts * (sold - bought) - fees,
+      openedAt: new Date(t * 1000).toISOString(),
+      closedAt: new Date(Math.min(now, t + held) * 1000).toISOString(),
+      how: "sold",
+      tier: tiers[k],
+    });
+  }
+  return out.reverse();
+}
