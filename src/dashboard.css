@@ -1,0 +1,486 @@
+/*
+ * The dashboard: trades by confidence tier. Three blues that differ in
+ * lightness for the tiers (green and red stay for winning and losing),
+ * orange for the add-on test trades, grey for trades the trading service
+ * hasn't marked.
+ */
+:root {
+  --db-high: #1b2f72;
+  --db-medium: #2f6fe0;
+  --db-low: #8ab0ee;
+  --db-addon: #c2410c;
+  --db-none: #b9b6ae;
+  --db-future: #e4e2dc;
+  --db-box: #faf9f6;
+}
+
+.db-page {
+  gap: 20px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.db-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mm-muted);
+}
+
+.db-note {
+  font-size: 14px;
+  color: var(--mm-muted);
+  margin: 0;
+}
+
+.db-note.small {
+  font-size: 13px;
+}
+
+.db-muted {
+  color: var(--mm-muted);
+}
+
+.db-win {
+  color: var(--mm-win-ink);
+}
+
+.db-lose {
+  color: var(--mm-lose-ink);
+}
+
+.db-h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.db-chip {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.db-chip.high,
+.db-seg.high,
+.db-seg-v.high,
+.db-winbar .high {
+  background: var(--db-high);
+}
+
+.db-chip.medium,
+.db-seg.medium,
+.db-seg-v.medium,
+.db-winbar .medium {
+  background: var(--db-medium);
+}
+
+.db-chip.low,
+.db-seg.low,
+.db-seg-v.low,
+.db-winbar .low {
+  background: var(--db-low);
+}
+
+.db-chip.addon,
+.db-seg.addon,
+.db-seg-v.addon,
+.db-winbar .addon {
+  background: var(--db-addon);
+}
+
+.db-chip.none,
+.db-seg.none,
+.db-seg-v.none {
+  background: var(--db-none);
+}
+
+/* Today */
+.db-today {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.db-today-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  align-items: flex-end;
+}
+
+.db-today-count {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+
+.db-big {
+  font-size: 76px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.db-tiers {
+  flex: 1 1 520px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.db-tier-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--db-box);
+  border: 1px solid var(--mm-line-soft);
+}
+
+.db-tier-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mm-ink-2);
+}
+
+.db-tier-name.strong {
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--mm-ink);
+}
+
+.db-mid {
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.db-split {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--mm-line-soft);
+}
+
+.db-seg {
+  flex-basis: 0;
+  height: 100%;
+}
+
+.db-today-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--mm-muted);
+}
+
+/* Trend */
+.db-trend {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.db-trend-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.db-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.db-tabs {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  background: #f1efea;
+  border-radius: 12px;
+}
+
+.db-tab {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  color: var(--mm-ink-2);
+}
+
+.db-tab[aria-selected="true"] {
+  background: var(--mm-ink);
+  color: #ffffff;
+}
+
+.db-sizes {
+  display: flex;
+  gap: 6px;
+}
+
+.db-size {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--mm-line);
+  background: #ffffff;
+  color: var(--mm-muted);
+}
+
+.db-size[aria-pressed="true"] {
+  border-color: var(--mm-ink);
+  color: var(--mm-ink);
+}
+
+.db-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--mm-ink-2);
+}
+
+.db-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.db-chart {
+  display: flex;
+  gap: 10px;
+}
+
+.db-axis {
+  position: relative;
+  width: 28px;
+  height: 240px;
+  flex: none;
+}
+
+.db-axis span {
+  position: absolute;
+  right: 0;
+  font-size: 12px;
+  color: var(--mm-muted);
+}
+
+.db-plot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.db-area {
+  position: relative;
+}
+
+.db-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--mm-line-soft);
+}
+
+.db-grid.base {
+  background: #d6d3cc;
+}
+
+.db-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.db-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+}
+
+.db-seg-v {
+  display: block;
+  border-radius: 2px;
+}
+
+.db-seg-v.future {
+  height: 3px;
+  background: var(--db-future);
+}
+
+.db-labels {
+  display: flex;
+}
+
+.db-labels > div {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  height: 18px;
+}
+
+.db-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--mm-muted);
+}
+
+/* Per tier */
+.db-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.db-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+}
+
+.db-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.db-card-figs {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.db-fig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.db-fig-value {
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.db-winbar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mm-line-soft);
+  overflow: hidden;
+}
+
+.db-winbar span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+/* Latest trades */
+.db-latest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.db-table-wrap {
+  overflow-x: auto;
+}
+
+.db-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.db-table td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--mm-line-soft);
+}
+
+.db-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.db-coin {
+  font-weight: 600;
+}
+
+.db-result {
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Holding */
+.db-holding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  font-size: 15px;
+}
+
+.db-holding-ask {
+  display: flex;
+  gap: 8px;
+}
+
+.db-sell {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1px solid #e8b4ae;
+  background: var(--mm-lose-tint);
+  color: var(--mm-lose-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.db-sell:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

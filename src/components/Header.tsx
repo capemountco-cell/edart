@@ -6,8 +6,8 @@ import { errorText, type Edart } from "../lib/useEdart";
 
 /** The screens a trader uses, in the order they are used. */
 const PRIMARY: { route: Route; label: string }[] = [
+  { route: "dashboard", label: "Dashboard" },
   { route: "now", label: "Now" },
-  { route: "today", label: "Today" },
   { route: "history", label: "History" },
   { route: "preferences", label: "Settings" },
 ];
