@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import "../dashboard.css";
 
 import {
+  ADDON,
+  ALL_TIERS,
   buckets,
   countTotal,
   percent,
@@ -15,6 +17,7 @@ import {
   todaysTrades,
   tradeTime,
   UNMARKED,
+  zero,
   type RangeKey,
   type Tier,
   type TieredTrade,
@@ -53,6 +56,8 @@ export function Dashboard({ app }: { app: Edart }) {
   const todayWins = today.filter((t) => (t.profitCents ?? 0) > 0).length;
   const todayProfit = today.reduce((s, t) => s + (t.profitCents ?? 0), 0);
   const anyMarked = trades.some((t) => tierOf(t) !== "none");
+  // Add-on test trades get their own colour, only when there are some.
+  const anyAddon = trades.some((t) => tierOf(t) === "addon");
   const lastAt = trades.reduce<number | null>((m, t) => {
     const at = tradeTime(t);
     return at !== null && (m === null || at > m) ? at : m;
@@ -65,10 +70,10 @@ export function Dashboard({ app }: { app: Edart }) {
   );
   const inRange = bars.reduce(
     (s, b) => {
-      for (const k of Object.keys(s) as Tier[]) s[k] += b.counts[k];
+      for (const k of ALL_TIERS) s[k] += b.counts[k];
       return s;
     },
-    { high: 0, medium: 0, low: 0, none: 0 } as Record<Tier, number>,
+    zero(),
   );
   const rangeTrades = useMemo(() => {
     const first = bars[0];
@@ -84,7 +89,7 @@ export function Dashboard({ app }: { app: Edart }) {
   const rangeTable = tierTable(rangeTrades);
   const rangeTotal = countTotal(inRange);
   const { top, ticks } = scale(Math.max(0, ...bars.map((b) => countTotal(b.counts))));
-  const tiersShown = anyMarked ? TIERS : [];
+  const tiersShown = anyMarked ? (anyAddon ? [...TIERS, ADDON] : TIERS) : [];
   const showUnmarked = inRange.none > 0 || todayTable.none.count > 0;
 
   const pickRange = (key: RangeKey) => {
@@ -107,7 +112,7 @@ export function Dashboard({ app }: { app: Edart }) {
             </span>
           </div>
           <div className="db-tiers">
-            {(anyMarked ? TIERS : [UNMARKED]).map((t) => {
+            {(anyMarked ? tiersShown : [UNMARKED]).map((t) => {
               const row = todayTable[t.key];
               return (
                 <div key={t.key} className="db-tier-box">
@@ -132,6 +137,7 @@ export function Dashboard({ app }: { app: Edart }) {
             high: todayTable.high.count,
             medium: todayTable.medium.count,
             low: todayTable.low.count,
+            addon: todayTable.addon.count,
             none: todayTable.none.count,
           })}`}
         >
@@ -255,7 +261,7 @@ export function Dashboard({ app }: { app: Edart }) {
                     {b.future ? (
                       <span className="db-seg-v future" />
                     ) : (
-                      (["low", "medium", "high", "none"] as Tier[])
+                      (["none", "low", "addon", "medium", "high"] as Tier[])
                         .filter((k) => k !== "none" || b.counts.none > 0)
                         .map((k) =>
                           b.counts[k] > 0 ? (
@@ -289,7 +295,7 @@ export function Dashboard({ app }: { app: Edart }) {
 
       {anyMarked && (
         <section aria-label="By confidence" className="db-cards">
-          {TIERS.map((t) => {
+          {tiersShown.map((t) => {
             const row = rangeTable[t.key];
             return (
               <div key={t.key} className="mm-card db-card">
@@ -365,7 +371,7 @@ function Latest({ trades }: { trades: TieredTrade[] }) {
           <tbody>
             {rows.map(({ t, at }, i) => {
               const tier = tierOf(t);
-              const name = [...TIERS, UNMARKED].find((x) => x.key === tier)!.short;
+              const name = [...TIERS, ADDON, UNMARKED].find((x) => x.key === tier)?.short ?? "";
               const p = t.profitCents ?? 0;
               return (
                 <tr key={`${t.ticker}-${at}-${i}`}>

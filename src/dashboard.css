@@ -1,12 +1,14 @@
 /*
  * The dashboard: trades by confidence tier. Three blues that differ in
  * lightness for the tiers (green and red stay for winning and losing),
- * grey for trades the trading service hasn't marked.
+ * orange for the add-on test trades, grey for trades the trading service
+ * hasn't marked.
  */
 :root {
   --db-high: #1b2f72;
   --db-medium: #2f6fe0;
   --db-low: #8ab0ee;
+  --db-addon: #c2410c;
   --db-none: #b9b6ae;
   --db-future: #e4e2dc;
   --db-box: #faf9f6;
@@ -81,6 +83,13 @@
   background: var(--db-low);
 }
 
+.db-chip.addon,
+.db-seg.addon,
+.db-seg-v.addon,
+.db-winbar .addon {
+  background: var(--db-addon);
+}
+
 .db-chip.none,
 .db-seg.none,
 .db-seg-v.none {
@@ -142,6 +151,7 @@
 }
 
 .db-tier-name.strong {
+  white-space: nowrap;
   font-size: 16px;
   font-weight: 700;
   color: var(--mm-ink);
@@ -368,14 +378,14 @@
 
 .db-card-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .db-card-figs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  justify-content: space-between;
   gap: 12px;
 }
 
@@ -386,8 +396,9 @@
 }
 
 .db-fig-value {
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .db-winbar {

@@ -48,6 +48,8 @@ describe("tierOf", () => {
     expect(tierOf(trade(NOW, "low"))).toBe("low");
     expect(tierOf(trade(NOW, 1))).toBe("high");
     expect(tierOf(trade(NOW, "tier_3"))).toBe("low");
+    expect(tierOf(trade(NOW, "addon"))).toBe("addon");
+    expect(tierOf(trade(NOW, "Add-on"))).toBe("addon");
   });
 
   it("calls a trade without a tier not marked", () => {
@@ -63,8 +65,10 @@ describe("tierTable", () => {
       trade(NOW, "high", 30),
       trade(NOW, "high", -20),
       trade(NOW, "low", 5),
+      trade(NOW, "addon", 40),
       trade(NOW, null, 0),
     ]);
+    expect(t.addon).toEqual({ count: 1, wins: 1, profitCents: 40 });
     expect(t.high).toEqual({ count: 2, wins: 1, profitCents: 10 });
     expect(t.low).toEqual({ count: 1, wins: 1, profitCents: 5 });
     expect(t.medium.count).toBe(0);
@@ -130,8 +134,10 @@ describe("buckets", () => {
 
 describe("tierWords and scale", () => {
   it("names unmarked trades only when there are some", () => {
-    expect(tierWords({ high: 1, medium: 0, low: 2, none: 0 })).toBe("1 high, 0 medium, 2 low");
-    expect(tierWords({ high: 0, medium: 0, low: 0, none: 3 })).toContain("3 not marked");
+    expect(tierWords({ high: 1, medium: 0, low: 2, addon: 0, none: 0 })).toBe("1 high, 0 medium, 2 low");
+    expect(tierWords({ high: 0, medium: 0, low: 0, addon: 1, none: 3 })).toBe(
+      "0 high, 0 medium, 0 low, 1 add-on, 3 not marked",
+    );
   });
 
   it("rounds the chart's top", () => {

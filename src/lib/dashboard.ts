@@ -6,14 +6,23 @@ import type { TodayTrade } from "./native";
  * on the backend's closed trades, so it runs in tests.
  */
 
-/** The bot's three confidence tiers, plus trades the backend didn't mark. */
-export type Tier = "high" | "medium" | "low" | "none";
+/**
+ * The bot's three confidence tiers, its late add-on test trades, and
+ * trades the backend didn't mark.
+ */
+export type Tier = "high" | "medium" | "low" | "addon" | "none";
+
+/** Every tier, in the order counts are kept. */
+export const ALL_TIERS: Tier[] = ["high", "medium", "low", "addon", "none"];
 
 export const TIERS: { key: Tier; name: string; short: string }[] = [
   { key: "high", name: "High confidence", short: "High" },
   { key: "medium", name: "Medium confidence", short: "Medium" },
   { key: "low", name: "Low confidence", short: "Low" },
 ];
+
+/** The add-on test: bought with under 5 minutes left, held to the close. */
+export const ADDON = { key: "addon" as const, name: "Add-on", short: "Add-on" };
 
 export const UNMARKED = { key: "none" as const, name: "Not marked", short: "Not marked" };
 
@@ -29,6 +38,7 @@ export function tierOf(trade: TieredTrade): Tier {
   if (["medium", "mid", "med", "2", "tier2", "b", "middle"].includes(word))
     return "medium";
   if (["low", "weak", "3", "tier3", "c", "bottom"].includes(word)) return "low";
+  if (["addon", "add"].includes(word)) return "addon";
   return "none";
 }
 
@@ -43,8 +53,8 @@ export const tradeTime = (t: TodayTrade): number | null =>
   isoSecs(t.openedAt) ?? isoSecs(t.closedAt);
 
 export type Counts = Record<Tier, number>;
-const zero = (): Counts => ({ high: 0, medium: 0, low: 0, none: 0 });
-export const countTotal = (c: Counts) => c.high + c.medium + c.low + c.none;
+export const zero = (): Counts => ({ high: 0, medium: 0, low: 0, addon: 0, none: 0 });
+export const countTotal = (c: Counts) => c.high + c.medium + c.low + c.addon + c.none;
 
 /** One tier's figures over some trades. */
 export interface TierFigures {
@@ -59,7 +69,7 @@ export type TierTable = Record<Tier, TierFigures>;
 /** Count, wins and profit per tier. */
 export function tierTable(trades: TieredTrade[]): TierTable {
   const out = {} as TierTable;
-  for (const k of ["high", "medium", "low", "none"] as Tier[])
+  for (const k of ALL_TIERS)
     out[k] = { count: 0, wins: 0, profitCents: 0 };
   for (const t of trades) {
     const row = out[tierOf(t)];
@@ -281,9 +291,10 @@ export function buckets(
   return out;
 }
 
-/** "2 high, 1 medium, 1 low" (and "1 not marked" when there are any). */
+/** "2 high, 1 medium, 1 low" (and add-ons or unmarked ones when there are any). */
 export function tierWords(c: Counts): string {
   const parts = [`${c.high} high`, `${c.medium} medium`, `${c.low} low`];
+  if (c.addon) parts.push(`${c.addon} add-on`);
   if (c.none) parts.push(`${c.none} not marked`);
   return parts.join(", ");
 }

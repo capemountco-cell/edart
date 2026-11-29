@@ -1372,6 +1372,8 @@ export function demoDashboardTrades(now: number): (TodayTrade & { tier: string }
     t += Math.round((300 + rand() * 2700) / Math.max(0.3, busy));
     if (t >= now - 120) break;
     const x = rand();
+    // Now and then an add-on test trade, in the day's busy hours.
+    const addon = hour >= 8 && hour < 20 && rand() < 0.08;
     const k = x < 0.27 ? 0 : x < 0.67 ? 1 : 2;
     const won = rand() < winChance[k];
     const contracts = 2 + Math.round(rand() * 8);
@@ -1394,7 +1396,7 @@ export function demoDashboardTrades(now: number): (TodayTrade & { tier: string }
       openedAt: new Date(t * 1000).toISOString(),
       closedAt: new Date(Math.min(now, t + held) * 1000).toISOString(),
       how: "sold",
-      tier: tiers[k],
+      tier: addon ? "addon" : tiers[k],
     });
   }
   return out.reverse();
