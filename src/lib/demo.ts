@@ -956,7 +956,7 @@ export function demoTradeTick(view: TradeSnapshot, n: number): TradeSnapshot {
  * The real trade history (Kalshi's records, Nov 24-25 2026, Pacific days),
  * as the backend's /api/kalshi/history sends it: the sample for History.
  */
-export const DEMO_HISTORY: HistoryAnswer = {
+const DEMO_HISTORY_KALSHI: HistoryAnswer = {
   trades: [
     {
       coin: "SOL",
@@ -1345,6 +1345,16 @@ export const DEMO_HISTORY: HistoryAnswer = {
     losses: 16,
   },
   balanceCents: 1986,
+};
+
+/** The sample history with a confidence tier on each trade and a setup that began on the evening of Nov 25. */
+export const DEMO_HISTORY: HistoryAnswer = {
+  ...DEMO_HISTORY_KALSHI,
+  trades: DEMO_HISTORY_KALSHI.trades.map((t, i) => ({
+    ...t,
+    tier: ["high", "medium", "low", "medium"][i % 4],
+  })),
+  setup: { since: "2026-11-25T22:20:00Z", name: "High-confidence ladder, hold to close" },
 };
 
 /**

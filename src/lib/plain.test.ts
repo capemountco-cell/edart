@@ -260,3 +260,58 @@ describe("the history screen's words", () => {
     ).toMatch(/^\d+(am|pm)–\d+(am|pm)/);
   });
 });
+
+describe("this setup", () => {
+  it("starts at the backend's setup time, else local midnight", async () => {
+    const { setupSince } = await import("./plain");
+    const now = Math.floor(new Date(2026, 10, 29, 14, 0).getTime() / 1000);
+    expect(setupSince({ since: "2026-11-29T11:27:00Z" }, now)).toBe(
+      Date.parse("2026-11-29T11:27:00Z") / 1000,
+    );
+    const midnight = Math.floor(new Date(2026, 10, 29).getTime() / 1000);
+    expect(setupSince(null, now)).toBe(midnight);
+    expect(setupSince({ since: null }, now)).toBe(midnight);
+    expect(setupSince({ since: "not a date" }, now)).toBe(midnight);
+  });
+
+  it("works days out from trades", async () => {
+    const { daysFromTrades } = await import("./plain");
+    const t = (closed: Date, profitCents: number) => ({
+      coin: "BTC",
+      ticker: "T",
+      side: "up",
+      contracts: 1,
+      boughtAtCents: 40,
+      soldAtCents: 50,
+      costCents: 40,
+      proceedsCents: 50,
+      feesCents: 2,
+      profitCents,
+      openedAt: closed.toISOString(),
+      closedAt: closed.toISOString(),
+      how: "sold",
+    });
+    const days = daysFromTrades([
+      t(new Date(2026, 10, 29, 9), 30),
+      t(new Date(2026, 10, 29, 10), -10),
+      t(new Date(2026, 10, 28, 20), 5),
+    ]);
+    expect(days).toHaveLength(2);
+    expect(days[0]).toEqual({
+      date: "2026-11-29",
+      profitCents: 20,
+      feesCents: 4,
+      trades: 2,
+      wins: 1,
+      losses: 1,
+    });
+    expect(days[1]!.date).toBe("2026-11-28");
+  });
+
+  it("puts a comma after 'since…'", async () => {
+    const { historySentence } = await import("./plain");
+    expect(
+      historySentence("since this setup started", { profitCents: -224, wins: 11, losses: 16, trades: 27 }),
+    ).toBe("Since this setup started, Monemetrics lost $2.24 after fees: 11 wins, 16 losses.");
+  });
+});

@@ -9,7 +9,12 @@ const PRIMARY: { route: Route; label: string }[] = [
   { route: "dashboard", label: "Dashboard" },
   { route: "now", label: "Now" },
   { route: "history", label: "History" },
+];
+
+/** Behind the "···" button: settings first, then the iPhone tools. */
+const MORE: { route: Route; label: string }[] = [
   { route: "preferences", label: "Settings" },
+  { route: "trading", label: "Limits" },
 ];
 
 /** The older iPhone screens, kept behind one entry. */
@@ -63,25 +68,13 @@ export function Header({
               key={item.route}
               type="button"
               className="mm-nav-link"
-              aria-current={
-                route === item.route ||
-                (item.route === "preferences" && route === "trading")
-                  ? "page"
-                  : undefined
-              }
+              aria-current={route === item.route ? "page" : undefined}
               onClick={() => go(item.route)}
             >
               {item.label}
             </button>
           ))}
-          <button
-            type="button"
-            className="mm-nav-link minor"
-            aria-current={tools ? "page" : undefined}
-            onClick={() => go("control")}
-          >
-            iPhone tools
-          </button>
+          <MoreMenu route={route} go={go} />
         </nav>
         <span className="mm-header-gap" aria-hidden="true" />
         <span
@@ -112,6 +105,86 @@ export function Header({
         </nav>
       )}
     </>
+  );
+}
+
+/**
+ * The "···" button: Settings and Limits, then the iPhone tools, in a menu
+ * that closes on a pick, a click elsewhere or Escape.
+ */
+function MoreMenu({ route, go }: { route: Route; go: (route: Route) => void }) {
+  const [open, setOpen] = useState(false);
+  const here = [...MORE, ...IPHONE_TOOLS].some((item) => item.route === route);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      if (
+        event instanceof MouseEvent &&
+        (event.target as Element | null)?.closest?.(".mm-more")
+      )
+        return;
+      setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const pick = (to: Route) => {
+    setOpen(false);
+    go(to);
+  };
+  return (
+    <div className="mm-more">
+      <button
+        type="button"
+        className="mm-nav-link mm-more-button"
+        aria-label="More: Settings and iPhone tools"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-current={here ? "page" : undefined}
+        onClick={() => setOpen((was) => !was)}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="4" cy="10" r="1.8" fill="currentColor" />
+          <circle cx="10" cy="10" r="1.8" fill="currentColor" />
+          <circle cx="16" cy="10" r="1.8" fill="currentColor" />
+        </svg>
+      </button>
+      {open && (
+        <div className="mm-more-menu" role="menu">
+          {MORE.map((item) => (
+            <button
+              key={item.route}
+              type="button"
+              role="menuitem"
+              className="mm-more-item strong"
+              aria-current={route === item.route ? "page" : undefined}
+              onClick={() => pick(item.route)}
+            >
+              {item.label}
+            </button>
+          ))}
+          <div className="mm-more-rule" aria-hidden="true" />
+          <span className="mm-more-heading">iPhone tools</span>
+          {IPHONE_TOOLS.map((item) => (
+            <button
+              key={item.route}
+              type="button"
+              role="menuitem"
+              className="mm-more-item"
+              aria-current={route === item.route ? "page" : undefined}
+              onClick={() => pick(item.route)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

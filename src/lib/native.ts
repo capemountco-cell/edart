@@ -5,6 +5,7 @@
 
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
 /** True inside the Tauri window; false in a plain browser tab. */
 export function nativeAvailable(): boolean {
@@ -22,6 +23,29 @@ async function call<T>(
   }
   return invoke<T>(command, args);
 }
+
+/**
+ * Which window this page is in: "main" for the app, "panel" for the menu
+ * bar panel (`?panel` shows the panel in a browser too).
+ */
+export function windowLabel(): string {
+  if (!nativeAvailable()) {
+    return typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("panel")
+      ? "panel"
+      : "main";
+  }
+  try {
+    return getCurrentWebviewWindow().label;
+  } catch {
+    return "main";
+  }
+}
+
+/** The menu bar panel's buttons. */
+export const panelOpenApp = () => call<void>("panel_open_app");
+export const panelHide = () => call<void>("panel_hide");
+export const panelQuit = () => call<void>("panel_quit");
 
 /** Mirrors `edart_core::status::Phase`. */
 export type Phase =
@@ -494,6 +518,11 @@ export interface HistoryAnswer {
     losses: number;
   };
   balanceCents: number | null;
+  /**
+   * The trading rules now in force: `since` is when they took effect
+   * (ISO 8601). Null or missing on older backends.
+   */
+  setup?: { since: string | null; name?: string | null } | null;
 }
 
 /** Closed trades over the last `days` days, by day in the time zone `tz`. */

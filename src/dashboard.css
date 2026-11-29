@@ -483,3 +483,80 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* A trade's tier under its time (History). */
+.mm-trade-tier {
+  display: flex;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The "···" menu in the top bar: Settings, Limits and the iPhone tools. */
+.mm-more {
+  position: relative;
+}
+
+.mm-more-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+}
+
+.mm-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: 230px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid var(--mm-line);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(22, 24, 29, 0.14);
+}
+
+.mm-more-item {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--mm-ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mm-more-item.strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mm-ink);
+}
+
+.mm-more-item:hover,
+.mm-more-item:focus-visible {
+  background: #f3f1ec;
+}
+
+.mm-more-item[aria-current="page"] {
+  background: #efede8;
+  color: var(--mm-ink);
+}
+
+.mm-more-rule {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--mm-line-soft);
+}
+
+.mm-more-heading {
+  padding: 6px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mm-muted);
+}
