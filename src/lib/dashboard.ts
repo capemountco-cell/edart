@@ -179,9 +179,17 @@ export interface Bucket {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const clock = (unix: number) => {
+/** "1:14 PM": 12-hour time, the way the user reads it. */
+export const clock = (unix: number) => {
   const d = new Date(unix * 1000);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const h = d.getHours();
+  return `${h % 12 || 12}:${pad(d.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
+};
+/** Under a bar: "2 PM" on the hour, else "1:14 PM". */
+const shortClock = (unix: number) => {
+  const d = new Date(unix * 1000);
+  const h = d.getHours();
+  return d.getMinutes() === 0 ? `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}` : clock(unix);
 };
 const dayWord = (unix: number) =>
   new Date(unix * 1000).toLocaleDateString("en-US", {
@@ -245,7 +253,7 @@ function bucketLabel(range: RangeKey, size: BucketSize, start: number) {
   if (size.days === 1) return range === "month" ? monthDay(start) : dayWord(start);
   if (size.days) return monthDay(start);
   if (range === "week") return new Date(start * 1000).getHours() === 0 ? dayWord(start) : "";
-  return clock(start);
+  return shortClock(start);
 }
 
 /** Trades counted by tier in each bucket of the range. */

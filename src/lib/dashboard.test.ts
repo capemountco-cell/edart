@@ -102,8 +102,15 @@ describe("buckets", () => {
     expect(b[36]!.counts.high).toBe(1); // 09:00–09:15
     expect(b[59]!.future).toBe(true);
     expect(b[58]!.future).toBe(false);
-    expect(b[56]!.tip).toBe("14:00–14:15 · 2 trades (1 high, 1 medium, 0 low)");
+    expect(b[56]!.tip).toBe("2:00 PM–2:15 PM · 2 trades (1 high, 1 medium, 0 low)");
     expect(b.reduce((s, x) => s + countTotal(x.counts), 0)).toBe(4);
+  });
+
+  it("labels in 12-hour time", () => {
+    const b = buckets(list, "day", "15m", NOW);
+    expect(b[0]!.label).toBe("12 AM");
+    expect(b[48]!.label).toBe("12 PM");
+    expect(buckets(list, "hour", "1m", NOW)[0]!.label).toBe("1:36 PM");
   });
 
   it("gives the last hour minute by minute", () => {
