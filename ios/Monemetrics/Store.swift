@@ -1,0 +1,146 @@
+import Foundation
+import Security
+import SwiftUI
+
+/// The Monemetrics token, kept in the Keychain on this phone only.
+enum Keychain {
+    private static let service = "com.capemountco.monemetrics.ios"
+    private static let account = "token"
+
+    static func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let text = String(data: data, encoding: .utf8),
+              !text.isEmpty
+        else { return nil }
+        return text
+    }
+
+    static func save(_ token: String) {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(base as CFDictionary)
+        guard !token.isEmpty else { return }
+        var add = base
+        add[kSecValueData as String] = Data(token.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}
+
+/// The trades, from the backend's history only (GET /api/kalshi/history).
+/// This app never calls the trading step or sells: trading runs on the
+/// server, and extra callers there cause rate-limit failures.
+@MainActor
+final class Store: ObservableObject {
+    static let defaultBase = "https://edart-api.lovable.app"
+    /// Automatic refreshes come at most this often.
+    static let refreshEvery: TimeInterval = 60
+
+    @Published private(set) var trades: [Trade] = []
+    @Published private(set) var loading = false
+    @Published private(set) var error: String?
+    @Published private(set) var updated: Date?
+    @Published private(set) var hasToken: Bool = Keychain.read() != nil
+    @Published var now = Date()
+
+    /// How many days of history to ask for; History's "All" asks for a year.
+    private(set) var days = 31
+
+    var base: String {
+        get { UserDefaults.standard.string(forKey: "apiBase") ?? Store.defaultBase }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if trimmed.isEmpty || trimmed == Store.defaultBase {
+                UserDefaults.standard.removeObject(forKey: "apiBase")
+            } else {
+                UserDefaults.standard.set(trimmed, forKey: "apiBase")
+            }
+            objectWillChange.send()
+        }
+    }
+
+    func setToken(_ token: String) {
+        Keychain.save(token.trimmingCharacters(in: .whitespacesAndNewlines))
+        hasToken = Keychain.read() != nil
+    }
+
+    /// Ask for at least `wanted` days (History's "All").
+    func want(days wanted: Int) async {
+        guard wanted > days else { return }
+        days = wanted
+        await load()
+    }
+
+    /// Refresh unless the last one was under a minute ago.
+    func refreshIfDue() async {
+        now = Date()
+        if let updated, Date().timeIntervalSince(updated) < Store.refreshEvery { return }
+        await load()
+    }
+
+    /// Refresh now (pull to refresh, Save in More).
+    func load() async {
+        now = Date()
+        guard let token = Keychain.read() else {
+            hasToken = false
+            error = nil
+            return
+        }
+        hasToken = true
+        guard var parts = URLComponents(string: base + "/api/kalshi/history") else {
+            error = "That service address doesn’t look right. Check it in More."
+            return
+        }
+        parts.queryItems = [
+            URLQueryItem(name: "days", value: String(days)),
+            URLQueryItem(name: "tz", value: TimeZone.current.identifier),
+        ]
+        guard let url = parts.url else { return }
+        var request = URLRequest(url: url, timeoutInterval: 45)
+        request.setValue(token, forHTTPHeaderField: "x-edart-token")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        loading = true
+        defer { loading = false }
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            switch status {
+            case 200..<300:
+                let answer = try JSONDecoder().decode(HistoryAnswer.self, from: data)
+                trades = answer.trades.sorted { ($0.time ?? .distantPast) > ($1.time ?? .distantPast) }
+                error = nil
+                updated = Date()
+            case 401, 403:
+                error = "The service didn’t accept the token. Check it in More."
+            case 404:
+                error = "This service has no trade history yet."
+            default:
+                error = "The service answered \(status). Trying again in a minute."
+            }
+        } catch is DecodingError {
+            self.error = "The service sent something this app can’t read."
+        } catch {
+            self.error = "Couldn’t reach the service. Trying again in a minute."
+        }
+        now = Date()
+    }
+
+    /// Trades made since local midnight.
+    var today: [Trade] {
+        let start = Calendar.current.startOfDay(for: now)
+        return trades.filter { ($0.time ?? .distantPast) >= start }
+    }
+}

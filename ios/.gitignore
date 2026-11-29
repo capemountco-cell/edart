@@ -1,0 +1,7 @@
+# Made by `xcodegen generate` and xcodebuild.
+Monemetrics.xcodeproj/
+Monemetrics/Info.plist
+build/
+Payload/
+*.ipa
+build.log
