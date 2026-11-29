@@ -1,0 +1,36 @@
+# The iPhone app. Generate the Xcode project with `xcodegen generate` (in
+# this folder); .github/workflows/ios.yml does that on every change and
+# builds an unsigned Monemetrics.ipa to sideload.
+name: Monemetrics
+options:
+  bundleIdPrefix: com.capemountco
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Monemetrics:
+    type: application
+    platform: iOS
+    sources:
+      - Monemetrics
+    info:
+      path: Monemetrics/Info.plist
+      properties:
+        CFBundleDisplayName: Monemetrics
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemountco.monemetrics.ios
+        PRODUCT_NAME: Monemetrics
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
