@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+
+import "../dashboard.css";
+import { ADDON, TIERS, tierOf, tradeTime, UNMARKED, type TieredTrade } from "../lib/dashboard";
 import { DEMO_HISTORY } from "../lib/demo";
 import {
   loadHistory,
@@ -7,10 +10,12 @@ import {
 } from "../lib/native";
 import {
   dayLabel,
+  daysFromTrades,
   HISTORY_RANGES,
   historySentence,
   kalshiTradeLine,
   localDate,
+  setupSince,
   signed,
   type HistoryRangeKey,
 } from "../lib/plain";
@@ -23,11 +28,16 @@ const localZone = () =>
 
 /**
  * History: every finished trade, day by day, from Kalshi's own records with
- * fees included. A range picker, one sentence with the result, a bar per
- * day (green up, red down), and every trade as a sentence under its day.
+ * fees included. It opens on the trades since the current setup (the
+ * trading rules now in force) began; Yesterday, 7 days, 30 days and All
+ * reach further back. One sentence with the result, a bar per day (green
+ * up, red down), and every trade as a sentence under its day, marked with
+ * its confidence tier.
  */
 export function History({ app }: { app: Edart }) {
-  const [range, setRange] = useState<HistoryRangeKey>("week");
+  const [range, setRange] = useState<HistoryRangeKey>("setup");
+  // How far back "This setup" asks; more when the setup is older.
+  const [setupDays, setSetupDays] = useState(31);
   const [data, setData] = useState<HistoryAnswer | null>(
     app.demo ? DEMO_HISTORY : null,
   );
@@ -35,6 +45,7 @@ export function History({ app }: { app: Edart }) {
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const spec = HISTORY_RANGES.find((r) => r.key === range)!;
+  const fetchDays = range === "setup" ? setupDays : spec.days;
 
   useEffect(() => {
     setPicked(null);
@@ -42,27 +53,44 @@ export function History({ app }: { app: Edart }) {
     let live = true;
     setLoading(true);
     setError(null);
-    loadHistory(spec.days, localZone())
+    loadHistory(fetchDays, localZone())
       .then((answer) => live && setData(answer))
       .catch((cause) => live && setError(errorText(cause)))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [app.demo, spec.days]);
+  }, [app.demo, fetchDays]);
 
   const now = app.now;
   const yesterday = localDate(now - 86_400);
-  // "Yesterday" asks for two days and keeps only yesterday's.
+  const since = setupSince(data?.setup, now);
+  // A setup older than what was asked for: ask again, far enough back.
+  useEffect(() => {
+    if (range !== "setup" || !data) return;
+    const need = Math.min(365, Math.ceil((now - since) / 86_400) + 1);
+    if (need > setupDays) setSetupDays(need);
+  }, [range, data, since, now, setupDays]);
+  const setupTrades = useMemo(
+    () =>
+      (data?.trades ?? []).filter((t) => {
+        const at = tradeTime(t);
+        return at !== null && at >= since;
+      }),
+    [data, since],
+  );
+  // "Yesterday" asks for two days and keeps only yesterday's; "This
+  // setup" works its days out from the trades since the setup began.
   const days: HistoryDay[] = useMemo(() => {
+    if (range === "setup") return daysFromTrades(setupTrades);
     const all = data?.days ?? [];
     return range === "yesterday"
       ? all.filter((d) => d.date === yesterday)
       : all;
-  }, [data, range, yesterday]);
+  }, [data, range, yesterday, setupTrades]);
   const shownDates = new Set(picked ? [picked] : days.map((d) => d.date));
-  const trades = (data?.trades ?? [])
-    .map((t, i) => ({ t, line: kalshiTradeLine(t, i) }))
+  const trades = (range === "setup" ? setupTrades : (data?.trades ?? []))
+    .map((t, i) => ({ t: t as TieredTrade, line: kalshiTradeLine(t, i) }))
     .filter(
       ({ line }) =>
         line.closedAt !== null && shownDates.has(localDate(line.closedAt)),
@@ -79,7 +107,9 @@ export function History({ app }: { app: Edart }) {
   );
   const rangeWords = picked
     ? `on ${dayLabel(picked, now)}`
-    : range === "yesterday"
+    : range === "setup"
+      ? "since this setup started"
+      : range === "yesterday"
       ? "yesterday"
       : range === "all"
         ? "over the last year"
@@ -101,8 +131,9 @@ export function History({ app }: { app: Edart }) {
       >
         <div className="mm-lead-top">
           <span>
-            Every finished trade · checked against Kalshi's records, fees
-            included
+            {range === "setup"
+              ? `This setup${data?.setup?.name ? `: ${data.setup.name}` : ""} · since ${sinceWords(since, now)}`
+              : "Every finished trade · checked against Kalshi's records, fees included"}
           </span>
         </div>
         <h1 className="mm-headline">
@@ -175,9 +206,12 @@ export function History({ app }: { app: Edart }) {
                   </span>
                 )}
               </h3>
-              {list.map(({ line }) => (
+              {list.map(({ t, line }) => (
                 <article key={line.key} className="mm-trade">
-                  <span className="mm-muted">{line.time}</span>
+                  <span className="mm-muted">
+                    {line.time}
+                    <TierTag trade={t} />
+                  </span>
                   <p>{line.sentence}</p>
                   <span
                     className={`mm-trade-result ${line.profitCents === null ? "" : line.profitCents >= 0 ? "win" : "lose"}`}
@@ -198,6 +232,38 @@ export function History({ app }: { app: Edart }) {
         balance.
       </p>
     </div>
+  );
+}
+
+/** "today at 4:27 AM", "yesterday at 9:05 PM" or "Nov 24 at 6:00 AM". */
+function sinceWords(unix: number, now: number): string {
+  const time = new Date(unix * 1000).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const date = localDate(unix);
+  const day =
+    date === localDate(now)
+      ? "today"
+      : date === localDate(now - 86_400)
+        ? "yesterday"
+        : new Date(unix * 1000).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          });
+  return `${day} at ${time}`;
+}
+
+/** The trade's confidence tier, as a chip and a word. */
+function TierTag({ trade }: { trade: TieredTrade }) {
+  const tier = tierOf(trade);
+  if (tier === "none") return null;
+  const name = [...TIERS, ADDON, UNMARKED].find((x) => x.key === tier)?.short;
+  return (
+    <span className="db-tier-name mm-trade-tier">
+      <span className={`db-chip ${tier}`} aria-hidden="true" />
+      {name}
+    </span>
   );
 }
 

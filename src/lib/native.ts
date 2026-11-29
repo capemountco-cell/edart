@@ -494,6 +494,11 @@ export interface HistoryAnswer {
     losses: number;
   };
   balanceCents: number | null;
+  /**
+   * The trading rules now in force: `since` is when they took effect
+   * (ISO 8601). Null or missing on older backends.
+   */
+  setup?: { since: string | null; name?: string | null } | null;
 }
 
 /** Closed trades over the last `days` days, by day in the time zone `tz`. */

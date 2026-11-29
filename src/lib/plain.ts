@@ -9,6 +9,7 @@
  */
 import type {
   CoinCard,
+  HistoryDay,
   MarketState,
   Side,
   TradeEvent,
@@ -492,6 +493,8 @@ export function moneyTone(
 
 /** The history's time ranges, as the picker offers them. */
 export const HISTORY_RANGES = [
+  // Days is how far back to ask first; older setups ask again for more.
+  { key: "setup", label: "This setup", days: 31 },
   { key: "yesterday", label: "Yesterday", days: 2 },
   { key: "week", label: "7 days", days: 7 },
   { key: "month", label: "30 days", days: 30 },
@@ -528,7 +531,49 @@ export function historySentence(
   const verb = totals.profitCents >= 0 ? "made" : "lost";
   const wins = `${totals.wins} win${totals.wins === 1 ? "" : "s"}`;
   const losses = `${totals.losses} loss${totals.losses === 1 ? "" : "es"}`;
-  return `${rangeLabel.charAt(0).toUpperCase()}${rangeLabel.slice(1)} Monemetrics ${verb} ${dollars(Math.abs(totals.profitCents))} after fees: ${wins}, ${losses}.`;
+  const comma = rangeLabel.startsWith("since") ? "," : "";
+  return `${rangeLabel.charAt(0).toUpperCase()}${rangeLabel.slice(1)}${comma} Monemetrics ${verb} ${dollars(Math.abs(totals.profitCents))} after fees: ${wins}, ${losses}.`;
+}
+
+/**
+ * When the current setup (the trading rules now in force) began, from the
+ * backend's `setup.since`; local midnight today when it doesn't say.
+ */
+export function setupSince(
+  setup: { since?: string | null } | null | undefined,
+  nowUnix: number,
+): number {
+  const sent = isoSecs(setup?.since ?? null);
+  if (sent !== null && sent <= nowUnix) return sent;
+  const d = new Date(nowUnix * 1000);
+  d.setHours(0, 0, 0, 0);
+  return Math.floor(d.getTime() / 1000);
+}
+
+/** Days of history worked out from trades alone (for a range that starts mid-day). */
+export function daysFromTrades(trades: TodayTrade[]): HistoryDay[] {
+  const byDate = new Map<string, HistoryDay>();
+  for (const t of trades) {
+    const closed = isoSecs(t.closedAt);
+    if (closed === null) continue;
+    const date = localDate(closed);
+    const day = byDate.get(date) ?? {
+      date,
+      profitCents: 0,
+      feesCents: 0,
+      trades: 0,
+      wins: 0,
+      losses: 0,
+    };
+    const p = t.profitCents ?? 0;
+    day.profitCents += p;
+    day.feesCents += t.feesCents ?? 0;
+    day.trades += 1;
+    if (p > 0) day.wins += 1;
+    else if (p < 0) day.losses += 1;
+    byDate.set(date, day);
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 /** "3am–9am" in the Mac's own time zone for the morning no-buy rule (6am–12pm Eastern). */
