@@ -1,5 +1,6 @@
 //! The menu bar item: today's profit next to the icon, and a menu to keep
-//! the Mac awake, start or stop trading, and open or quit Monemetrics.
+//! the Mac awake and open or quit Monemetrics. The Mac never trades (see
+//! `edart_core::trading::MAC_TRADING_ALLOWED`), so there is no Start.
 
 use std::sync::Mutex;
 
@@ -16,7 +17,6 @@ struct Shown {
     title: String,
     today: String,
     balance: String,
-    running: bool,
     mode: AwakeMode,
     login: bool,
 }
@@ -31,7 +31,6 @@ fn shown(app: &AppHandle) -> Shown {
         title: awake::profit_title(profit),
         today: awake::today_line(profit.unwrap_or(0.0), closed),
         balance: awake::balance_line(snap.balances.last().map(|b| b.cents)),
-        running: crate::agent::status().running,
         mode: awake.current(),
         login: awake.starts_at_login(),
     }
@@ -41,29 +40,7 @@ fn menu(app: &AppHandle, s: &Shown) -> tauri::Result<Menu<tauri::Wry>> {
     let info = |id: &str, text: &str| MenuItem::with_id(app, id, text, false, None::<&str>);
     let today = info("today", &s.today)?;
     let balance = info("balance", &s.balance)?;
-    let trading = info(
-        "trading-status",
-        if s.running {
-            "Trading: Running"
-        } else {
-            "Trading: Stopped"
-        },
-    )?;
-    let toggle = MenuItem::with_id(
-        app,
-        if s.running {
-            "trade-stop"
-        } else {
-            "trade-start"
-        },
-        if s.running {
-            "Stop Trading"
-        } else {
-            "Start Trading"
-        },
-        true,
-        None::<&str>,
-    )?;
+    let trading = info("trading-status", "Trading runs on the server")?;
     let status = info("awake-status", s.mode.status_text())?;
     let modes = AwakeMode::ALL
         .iter()
@@ -83,12 +60,12 @@ fn menu(app: &AppHandle, s: &Shown) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "open", "Open Monemetrics", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Monemetrics", true, Some("CmdOrCtrl+Q"))?;
     let sep = || PredefinedMenuItem::separator(app);
-    let (s1, s2, s3, s4, s5) = (sep()?, sep()?, sep()?, sep()?, sep()?);
+    let (s2, s3, s4, s5) = (sep()?, sep()?, sep()?, sep()?);
     Menu::with_items(
         app,
         &[
-            &today, &balance, &trading, &s1, &toggle, &s2, &status, &modes[0], &modes[1],
-            &modes[2], &modes[3], &s3, &login, &s4, &open, &s5, &quit,
+            &today, &balance, &trading, &s2, &status, &modes[0], &modes[1], &modes[2], &modes[3],
+            &s3, &login, &s4, &open, &s5, &quit,
         ],
     )
 }
@@ -126,13 +103,6 @@ fn on_menu(app: &AppHandle, id: &str) {
                 app.exit(0);
             });
         }
-        "trade-start" => {
-            if let Err(why) = crate::agent::user_start(app) {
-                eprintln!("edart: couldn’t start trading: {why}");
-                show_window(app);
-            }
-        }
-        "trade-stop" => crate::agent::user_stop(app),
         "login" => {
             let on = !crate::awake::state(app).starts_at_login();
             crate::awake::set_login(app, on);

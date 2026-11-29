@@ -14,6 +14,19 @@ use crate::ledger::{Counters, Ledger, Now};
 /// Money, in cents.
 pub type Cents = u32;
 
+/// Monemetrics on the Mac never trades: the server's own timer does all
+/// the trading, a second caller doubles the requests to Kalshi and could
+/// send the same sell twice, and the user asked that no button, not even
+/// one pressed by accident, can start trading from the Mac. Every way of
+/// starting a trading run checks this first.
+pub const MAC_TRADING_ALLOWED: bool = false;
+// Turning trading back on is a deliberate change here, never a setting.
+const _: () = assert!(!MAC_TRADING_ALLOWED);
+
+/// What the user is told when something tries to start trading.
+pub const MAC_TRADING_OFF: &str =
+    "Monemetrics doesn’t trade from this Mac. The trading service trades on its own; this app only shows what it did.";
+
 /// What a buy costs unless the user says otherwise.
 pub const STAKE_CENTS: Cents = 10;
 /// The amount per buy can be set from one cent to five dollars.

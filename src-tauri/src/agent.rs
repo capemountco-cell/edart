@@ -32,9 +32,6 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(90);
 
 static STATUS: Mutex<Option<AgentStatus>> = Mutex::new(None);
 static STOP: AtomicBool = AtomicBool::new(false);
-/// The user pressed Stop: trading isn't started again by itself until
-/// they press Start or open Monemetrics again.
-static USER_STOPPED: AtomicBool = AtomicBool::new(false);
 
 fn update(app: &AppHandle, f: impl FnOnce(&mut AgentStatus)) {
     {
@@ -56,6 +53,11 @@ pub fn status() -> AgentStatus {
 /// Start working towards `goal`. Fails with a sentence for the user when
 /// something the agent needs is missing.
 pub fn start(app: AppHandle, goal: &str, settings: Settings) -> Result<(), String> {
+    // The iPhone agent works the Kalshi app on the phone, so it is a way
+    // of trading too.
+    if !edart_core::trading::MAC_TRADING_ALLOWED {
+        return Err(edart_core::trading::MAC_TRADING_OFF.into());
+    }
     // In trading mode the run is longer and may wait longer. The
     // playbook and the limits go with every step as instructions.
     let trading = settings.trading.clone().sanitized();
@@ -163,53 +165,15 @@ fn keep_trading(app: &AppHandle) {
     }
 }
 
-/// The user pressed Start: trading may restart by itself again.
+/// The user pressed Start. Refused: see `MAC_TRADING_ALLOWED`.
 pub fn user_start(app: &AppHandle) -> Result<(), String> {
-    USER_STOPPED.store(false, Ordering::SeqCst);
     let current = crate::settings_path(app).and_then(|path| edart_core::settings::load(&path))?;
     start_api(app.clone(), current)
 }
 
-/// The user pressed Stop: stop, and don't start again by itself.
+/// The user pressed Stop.
 pub fn user_stop(app: &AppHandle) {
-    USER_STOPPED.store(true, Ordering::SeqCst);
     stop(app);
-}
-
-/// How often the watchdog checks that trading is running.
-const AUTO_TRADE_EVERY_MS: u64 = 15_000;
-
-/// Keep an API trading run going without the user pressing anything: start
-/// one when Monemetrics opens (once a token is saved) and start it again whenever
-/// it isn't running (after a wake from sleep, a crash of the run, anything)
-/// unless the user pressed Stop.
-pub fn auto_trade(app: AppHandle) {
-    let spawned = std::thread::Builder::new()
-        .name("edart-auto-trade".into())
-        .spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
-            loop {
-                let settings =
-                    crate::settings_path(&app).and_then(|path| edart_core::settings::load(&path));
-                let s = status();
-                if let Ok(current) = settings {
-                    let go = edart_core::awake::should_auto_trade(
-                        USER_STOPPED.load(Ordering::SeqCst),
-                        current.token.is_some(),
-                        s.running || s.stopping,
-                    );
-                    if go {
-                        if let Err(why) = start_api(app.clone(), current) {
-                            eprintln!("edart: couldn’t start trading by itself: {why}");
-                        }
-                    }
-                }
-                std::thread::sleep(Duration::from_millis(AUTO_TRADE_EVERY_MS));
-            }
-        });
-    if let Err(e) = spawned {
-        eprintln!("edart: couldn’t start the trading watchdog: {e}");
-    }
 }
 
 /// Start an API trading run: no screenshots and no iPhone. The backend's
@@ -217,6 +181,9 @@ pub fn auto_trade(app: AppHandle) {
 /// through Kalshi's API, buys and sells alike, within the limits. Runs
 /// until Stop.
 pub fn start_api(app: AppHandle, settings: Settings) -> Result<(), String> {
+    if !edart_core::trading::MAC_TRADING_ALLOWED {
+        return Err(edart_core::trading::MAC_TRADING_OFF.into());
+    }
     if settings.token.is_none() {
         return Err("Add your Monemetrics token in Settings first.".into());
     }

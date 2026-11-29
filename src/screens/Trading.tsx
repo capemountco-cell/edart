@@ -22,7 +22,6 @@ import type { Route } from "../App";
  */
 export function Trading({
   app,
-  go,
   part,
 }: {
   app: Edart;
@@ -33,7 +32,6 @@ export function Trading({
   const [error, setError] = useState<string | null>(null);
   const [playbook, setPlaybook] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [starting, setStarting] = useState(false);
 
   if (!trading) {
     return (
@@ -74,34 +72,7 @@ export function Trading({
     }
   };
 
-  const start = async () => {
-    setStarting(true);
-    setError(null);
-    try {
-      await app.startTradingRun();
-      go("control");
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const startApi = async () => {
-    setStarting(true);
-    setError(null);
-    try {
-      await app.startApi();
-      go("now");
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setStarting(false);
-    }
-  };
-
   const rails = part === "rails";
-  const running = app.agent.running || (app.trade?.running ?? false);
   // An API run's buys are counted by the backend from Kalshi's fills; the
   // rails count the buys they let through on the iPhone.
   const apiDay = app.trade?.market?.day ?? null;
@@ -110,11 +81,6 @@ export function Trading({
       ? { trades: trading.today.trades, spentCents: trading.today.spentCents }
       : { trades: apiDay.buys, spentCents: Math.round(apiDay.spentCents) };
   const tradesLeft = Math.max(0, trading.maxTradesPerDay - today.trades);
-  const blocker = !trading.enabled
-    ? "Turn trading mode on first."
-    : running
-      ? "The agent is already working."
-      : (app.agentBlocker?.text ?? null);
   const otherApp = trading.app.trim().toLowerCase() !== "kalshi";
 
   return (
@@ -162,34 +128,11 @@ export function Trading({
           <h2 id="run-title" className="eyebrow">
             API trading
           </h2>
-          <div className="run-row">
-            {app.trade?.running ? (
-              <button
-                type="button"
-                className="secondary"
-                disabled={app.agent.stopping}
-                onClick={() => void app.stop()}
-              >
-                {app.agent.stopping ? "Stopping…" : "Stop API trading"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="primary"
-                disabled={running || starting}
-                onClick={() => void startApi()}
-              >
-                {starting ? "Starting…" : "Start API trading"}
-              </button>
-            )}
-            <p className="fine">
-              Trades the 15-minute crypto markets through Kalshi’s API with the
-              key saved on your backend: no iPhone, no screenshots. Buys and
-              sells go through on their own within these limits. It starts by
-              itself when Monemetrics opens and keeps going until you press
-              Stop.
-            </p>
-          </div>
+          <p className="fine">
+            Monemetrics doesn’t trade from this Mac. The trading service
+            trades on its own within these limits; this app only shows what it
+            did.
+          </p>
           {error && (
             <p className="fine error" role="alert">
               {error}
@@ -420,20 +363,6 @@ export function Trading({
               </button>
             </div>
           </form>
-          <div className="run-row">
-            <button
-              type="button"
-              className="primary"
-              disabled={blocker !== null || starting}
-              onClick={() => void start()}
-            >
-              {starting ? "Starting…" : "Start trading run"}
-            </button>
-            <p className="fine">
-              {blocker ??
-                `Starts the agent with the playbook on the iPhone, for up to ${trading.maxSteps} steps. Watch it, and stop it, on the Control screen.`}
-            </p>
-          </div>
         </section>
       )}
 
