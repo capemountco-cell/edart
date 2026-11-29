@@ -289,7 +289,7 @@ export function Dashboard({ app }: { app: Edart }) {
           </div>
         </div>
         <span className="db-note small">
-          Hover a bar for its exact counts. Grey bars are still to come.
+          Hover a bar for its exact counts. The faint marks at the end are still to come.
         </span>
       </section>
 
