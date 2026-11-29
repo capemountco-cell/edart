@@ -1,0 +1,67 @@
+name: iPhone app
+
+# Builds the iPhone app (ios/) into an unsigned Monemetrics.ipa and attaches
+# it to the run. Unsigned, because it is sideloaded: Sideloadly or AltStore
+# signs it with the installer's own Apple ID. See ios/README.md.
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: iPhone app (.ipa)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build for iPhone, unsigned
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Monemetrics.xcodeproj \
+            -scheme Monemetrics \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*\.swift|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/Monemetrics.app
+
+      - name: Package Monemetrics.ipa
+        working-directory: ios
+        run: |
+          rm -rf Payload Monemetrics.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Monemetrics.app Payload/
+          zip -qry Monemetrics.ipa Payload
+          unzip -l Monemetrics.ipa | head -20
+          ls -l Monemetrics.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Monemetrics-ipa
+          path: ios/Monemetrics.ipa
+          if-no-files-found: error
+
+      - name: Keep the build log when it fails
+        if: failure()
+        run: tail -n 80 ios/build.log || true
