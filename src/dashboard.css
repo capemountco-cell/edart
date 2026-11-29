@@ -1,15 +1,14 @@
 /*
- * The dashboard: trades by confidence tier. Three blues that differ in
- * lightness for the tiers (green and red stay for winning and losing),
- * orange for the add-on test trades, grey for trades the trading service
- * hasn't marked.
+ * The dashboard: trades by confidence tier. High is green, medium blue,
+ * low grey; orange for the add-on test trades, and a pale grey for
+ * trades the trading service hasn't marked.
  */
 :root {
-  --db-high: #1b2f72;
+  --db-high: #1f8a4c;
   --db-medium: #2f6fe0;
-  --db-low: #8ab0ee;
+  --db-low: #9aa1ad;
   --db-addon: #c2410c;
-  --db-none: #b9b6ae;
+  --db-none: #dedad2;
   --db-future: #e4e2dc;
   --db-box: #faf9f6;
 }
