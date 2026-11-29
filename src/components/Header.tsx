@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import type { Route } from "../App";
 import { getAwake, nativeAvailable, type AwakeMode } from "../lib/native";
-import { errorText, type Edart } from "../lib/useEdart";
+import type { Edart } from "../lib/useEdart";
 
 /** The screens a trader uses, in the order they are used. */
 const PRIMARY: { route: Route; label: string }[] = [
@@ -26,8 +26,8 @@ export const isIphoneTool = (route: Route) =>
 
 /**
  * The bar across the top of every screen: the name, where you are, whether
- * Monemetrics is trading on its own, and the one button that pauses or
- * starts it. The money lives on the screens themselves.
+ * Monemetrics is watching. The Mac never trades: the trading service
+ * does, on its own. The money lives on the screens themselves.
  */
 export function Header({
   app,
@@ -41,42 +41,15 @@ export function Header({
   /** Shown at the end of the iPhone tools' row. */
   toolsStatus?: ReactNode;
 }) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const awake = useAwakeMode(app.demo);
-  const trade = app.trade;
-  const apiRunning = trade?.running ?? false;
-  const running = apiRunning || app.agent.running;
-  const stopping = app.agent.stopping;
-
-  const status = stopping
-    ? "Pausing…"
-    : apiRunning
-      ? trade?.problem
-        ? "Reconnecting…"
-        : "Trading on its own"
-      : app.agent.running
-        ? "iPhone agent running"
-        : "Paused";
+  // The Mac never trades: the trading service does, on its own.
+  const status = "Watching · the server trades";
   const awakeText =
     awake === null || awake === "off"
       ? null
       : awake === "lidClosed"
         ? "Mac kept awake, even with the lid shut"
         : "Mac kept awake";
-
-  const toggle = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (running) await app.stop();
-      else await app.startApi();
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const tools = isIphoneTool(route);
 
@@ -114,31 +87,14 @@ export function Header({
         <span
           className="mm-status"
           role="status"
-          title={trade?.problem ?? undefined}
         >
-          <span
-            className={`mm-dot ${apiRunning ? (trade?.problem ? "trouble" : "on") : ""}`}
-            aria-hidden="true"
-          />
+          <span className="mm-dot on" aria-hidden="true" />
           <span>
             <strong>{status}</strong>
             {awakeText ? ` · ${awakeText}` : ""}
           </span>
         </span>
-        <button
-          type="button"
-          className={`mm-run ${running ? "stop" : "start"}`}
-          disabled={busy || stopping}
-          onClick={() => void toggle()}
-        >
-          {running ? "Pause" : "Start"}
-        </button>
       </header>
-      {error && (
-        <p className="banner error" role="alert">
-          {error}
-        </p>
-      )}
       {tools && (
         <nav aria-label="iPhone tools" className="t-subnav">
           {IPHONE_TOOLS.map((item) => (

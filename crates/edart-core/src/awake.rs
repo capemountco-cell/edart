@@ -234,13 +234,6 @@ pub fn launch_agent_plist(label: &str, bundle_id: &str) -> String {
     )
 }
 
-/// Whether the trading run should be started again by itself: the user
-/// hasn't pressed Stop since launch (or since pressing Start), a token is
-/// saved, and nothing is running.
-pub fn should_auto_trade(user_stopped: bool, token_set: bool, running: bool) -> bool {
-    !user_stopped && token_set && !running
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,14 +328,6 @@ mod tests {
         assert_eq!(today_line(0.0, 0), "Today: no finished trades yet");
         assert_eq!(balance_line(Some(2411.0)), "Balance: $24.11");
         assert_eq!(balance_line(None), "Balance: —");
-    }
-
-    #[test]
-    fn trading_restarts_by_itself_unless_the_user_stopped_it() {
-        assert!(should_auto_trade(false, true, false));
-        assert!(!should_auto_trade(true, true, false));
-        assert!(!should_auto_trade(false, false, false));
-        assert!(!should_auto_trade(false, true, true));
     }
 
     #[test]

@@ -466,8 +466,8 @@ pub fn run() {
             // unclean quit first), off the main thread.
             let handle = app.handle().clone();
             std::thread::spawn(move || awake::launch(&handle));
-            // Trade without anyone pressing Start.
-            agent::auto_trade(app.handle().clone());
+            // Nothing starts trading from the Mac: the server's own timer
+            // trades (see edart_core::trading::MAC_TRADING_ALLOWED).
             Ok(())
         })
         // Closing the window keeps Monemetrics (and trading) running in the

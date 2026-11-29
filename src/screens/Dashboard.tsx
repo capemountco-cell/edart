@@ -23,7 +23,7 @@ import {
   type TieredTrade,
 } from "../lib/dashboard";
 import { demoDashboardTrades } from "../lib/demo";
-import { loadHistory, sellNow } from "../lib/native";
+import { loadHistory } from "../lib/native";
 import { positionMoney, signed } from "../lib/plain";
 import { dollars } from "../lib/trade";
 import { errorText, type Edart } from "../lib/useEdart";
@@ -41,7 +41,7 @@ const CHART_H = 240;
  * Dashboard: trading runs on its own, so this screen only shows what it
  * did. Trades today by confidence tier, a chart of trades by tier over an
  * hour, day, week or month, each tier's results, and the latest trades.
- * Pause lives in the header; Sell all shows here while something is held.
+ * Nothing here trades: the trading service does, on its own.
  */
 export function Dashboard({ app }: { app: Edart }) {
   const [range, setRange] = useState<RangeKey>("day");
@@ -397,62 +397,17 @@ function Latest({ trades }: { trades: TieredTrade[] }) {
   );
 }
 
-/** Sell all, only while something is held, with a second tap to confirm. */
+/** What is held now, while the app knows (no Sell: the Mac never trades). */
 function SellAll({ app }: { app: Edart }) {
-  const market = app.trade?.market ?? null;
-  const money = positionMoney(market);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<string | null>(null);
-  if (!money && !said) return null;
-
-  const sell = async () => {
-    setBusy(true);
-    try {
-      if (app.demo) {
-        setSaid("Sold. (Sample data: nothing was really sold.)");
-      } else {
-        const answer = await sellNow(market?.ticker ?? null);
-        setSaid(
-          (answer.error ?? answer.orderError)
-            ? `Couldn’t sell: ${answer.error ?? answer.orderError}`
-            : (answer.text ?? "Sold."),
-        );
-      }
-    } catch (cause) {
-      setSaid(errorText(cause));
-    } finally {
-      setBusy(false);
-      setAsking(false);
-    }
-  };
-
+  const money = positionMoney(app.trade?.market ?? null);
+  if (!money) return null;
   return (
     <section aria-label="Holding now" className="mm-card db-holding">
-      {money ? (
-        <span>
-          Holding <strong>{money.coin}</strong> {money.side === "up" ? "Up" : "Down"}
-          {money.worthCents !== null ? ` · worth ${dollars(money.worthCents)} now` : ""}
-        </span>
-      ) : (
-        <span />
-      )}
-      {said && <span role="status">{said}</span>}
-      {money &&
-        (asking ? (
-          <span className="db-holding-ask">
-            <button type="button" className="db-sell" disabled={busy} onClick={() => void sell()}>
-              {busy ? "Selling…" : "Yes, sell all"}
-            </button>
-            <button type="button" className="db-size" onClick={() => setAsking(false)}>
-              Keep it
-            </button>
-          </span>
-        ) : (
-          <button type="button" className="db-sell" onClick={() => setAsking(true)}>
-            Sell all
-          </button>
-        ))}
+      <span>
+        Holding <strong>{money.coin}</strong> {money.side === "up" ? "Up" : "Down"}
+        {money.worthCents !== null ? ` · worth ${dollars(money.worthCents)} now` : ""}
+      </span>
+      <span className="db-note">The trading service decides when to sell.</span>
     </section>
   );
 }
