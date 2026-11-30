@@ -7,6 +7,7 @@ import {
   ALL_TIERS,
   buckets,
   countTotal,
+  midnight,
   percent,
   RANGES,
   scale,
@@ -24,7 +25,7 @@ import {
 } from "../lib/dashboard";
 import { demoDashboardTrades } from "../lib/demo";
 import { loadHistory } from "../lib/native";
-import { positionMoney, signed } from "../lib/plain";
+import { positionMoney, setupSince, signed, sinceWords } from "../lib/plain";
 import { dollars } from "../lib/trade";
 import { errorText, type Edart } from "../lib/useEdart";
 
@@ -47,7 +48,7 @@ export function Dashboard({ app }: { app: Edart }) {
   const [range, setRange] = useState<RangeKey>("day");
   const [sizeKey, setSizeKey] = useState("15m");
   const spec = RANGES.find((r) => r.key === range)!;
-  const { trades, error, loading } = useTrades(app, spec.fetchDays);
+  const { trades, since, error, loading } = useTrades(app, spec.fetchDays);
   const now = app.now;
 
   const today = useMemo(() => todaysTrades(trades, now), [trades, now]);
@@ -107,7 +108,7 @@ export function Dashboard({ app }: { app: Edart }) {
             <span className="db-label">Trades today</span>
             <span className="db-big">{todayTotal}</span>
             <span className="db-note">
-              since midnight
+              {since > midnight(now) ? `since this setup started at ${clock(since)}` : "since midnight"}
               {todayTotal > 0 ? ` · won ${todayWins} of ${todayTotal}` : ""}
             </span>
           </div>
@@ -178,6 +179,8 @@ export function Dashboard({ app }: { app: Edart }) {
             <span className="db-note">
               {spec.caption} · {rangeTotal} {rangeTotal === 1 ? "trade" : "trades"}
               {loading ? " · updating…" : ""}
+              <br />
+              Counting from when this setup started, {sinceWords(since, now)}
             </span>
           </div>
           <div className="db-controls">
@@ -413,12 +416,13 @@ function SellAll({ app }: { app: Edart }) {
 }
 
 /**
- * The backend's closed trades over the last `days` days, asked for again
- * every minute and whenever today's trade count moves. Sample trades with
- * ?demo.
+ * The backend's closed trades since the current setup began (at most
+ * `days` days back), asked for again every minute and whenever today's
+ * trade count moves. Sample trades with ?demo.
  */
 function useTrades(app: Edart, days: number) {
-  const [trades, setTrades] = useState<TieredTrade[]>([]);
+  const [all, setAll] = useState<TieredTrade[]>([]);
+  const [setup, setSetup] = useState<{ since: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [tick, setTick] = useState(0);
@@ -437,7 +441,7 @@ function useTrades(app: Edart, days: number) {
 
   useEffect(() => {
     if (demoTrades) {
-      setTrades(demoTrades);
+      setAll(demoTrades);
       return;
     }
     let live = true;
@@ -445,7 +449,8 @@ function useTrades(app: Edart, days: number) {
     loadHistory(days, localZone())
       .then((answer) => {
         if (!live) return;
-        setTrades((answer.trades ?? []) as TieredTrade[]);
+        setAll((answer.trades ?? []) as TieredTrade[]);
+        setSetup(answer.setup ?? null);
         setError(null);
       })
       .catch((cause) => live && setError(errorText(cause)))
@@ -455,5 +460,16 @@ function useTrades(app: Edart, days: number) {
     };
   }, [demoTrades, days, tick, todayCount]);
 
-  return { trades, error, loading };
+  // Only the current setup counts: trades from before it would skew
+  // every figure (local midnight when the backend doesn't say).
+  const since = setupSince(setup, app.now);
+  const trades = useMemo(
+    () =>
+      all.filter((t) => {
+        const at = tradeTime(t);
+        return at !== null && at >= since;
+      }),
+    [all, since],
+  );
+  return { trades, since, error, loading };
 }
