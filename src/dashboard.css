@@ -103,10 +103,10 @@
 }
 
 .db-today-top {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 48px;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px 40px;
+  align-items: end;
 }
 
 .db-today-count {
@@ -123,11 +123,11 @@
   letter-spacing: -0.03em;
 }
 
+/* One column per tier shown, so three or four boxes always share a row. */
 .db-tiers {
-  flex: 1 1 520px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(var(--db-n, 3), minmax(0, 1fr));
+  gap: 12px;
 }
 
 .db-tier-box {
@@ -157,7 +157,7 @@
 }
 
 .db-mid {
-  font-size: 44px;
+  font-size: clamp(30px, 3.2vw, 44px);
   line-height: 1.05;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -364,7 +364,7 @@
 /* Per tier */
 .db-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(var(--db-n, 3), minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -383,9 +383,10 @@
 }
 
 .db-card-figs {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto auto;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .db-fig {
@@ -395,7 +396,7 @@
 }
 
 .db-fig-value {
-  font-size: 24px;
+  font-size: clamp(17px, 1.7vw, 24px);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -559,4 +560,23 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--mm-muted);
+}
+
+/* Narrow windows: the count above the tier boxes, two boxes or cards a row. */
+@media (max-width: 860px) {
+  .db-today-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .db-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .db-tiers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .db-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

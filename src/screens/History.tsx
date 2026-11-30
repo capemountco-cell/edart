@@ -17,6 +17,7 @@ import {
   localDate,
   setupSince,
   signed,
+  sinceWords,
   type HistoryRangeKey,
 } from "../lib/plain";
 import { dollars } from "../lib/trade";
@@ -28,14 +29,15 @@ const localZone = () =>
 
 /**
  * History: every finished trade, day by day, from Kalshi's own records with
- * fees included. It opens on the trades since the current setup (the
- * trading rules now in force) began; Yesterday, 7 days, 30 days and All
- * reach further back. One sentence with the result, a bar per day (green
+ * fees included, since the current setup (the trading rules now in force)
+ * began. Nothing older is shown: trades from earlier setups would skew
+ * every figure. One sentence with the result, a bar per day (green
  * up, red down), and every trade as a sentence under its day, marked with
  * its confidence tier.
  */
 export function History({ app }: { app: Edart }) {
-  const [range, setRange] = useState<HistoryRangeKey>("setup");
+  // Only this setup: older trades would skew every figure.
+  const [range] = useState<HistoryRangeKey>("setup");
   // How far back "This setup" asks; more when the setup is older.
   const [setupDays, setSetupDays] = useState(31);
   const [data, setData] = useState<HistoryAnswer | null>(
@@ -150,19 +152,6 @@ export function History({ app }: { app: Edart }) {
             {rangeWords}: {dollars(totals.feesCents)}.
           </p>
         )}
-        <div className="mm-range" role="group" aria-label="Time range">
-          {HISTORY_RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              className="mm-range-button"
-              aria-pressed={r.key === range}
-              onClick={() => setRange(r.key)}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
       </section>
 
       <section
@@ -233,25 +222,6 @@ export function History({ app }: { app: Edart }) {
       </p>
     </div>
   );
-}
-
-/** "today at 4:27 AM", "yesterday at 9:05 PM" or "Nov 24 at 6:00 AM". */
-function sinceWords(unix: number, now: number): string {
-  const time = new Date(unix * 1000).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  const date = localDate(unix);
-  const day =
-    date === localDate(now)
-      ? "today"
-      : date === localDate(now - 86_400)
-        ? "yesterday"
-        : new Date(unix * 1000).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          });
-  return `${day} at ${time}`;
 }
 
 /** The trade's confidence tier, as a chip and a word. */

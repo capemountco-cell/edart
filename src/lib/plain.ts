@@ -550,6 +550,25 @@ export function setupSince(
   return Math.floor(d.getTime() / 1000);
 }
 
+/** "today at 4:27 AM", "yesterday at 9:05 PM" or "Nov 24 at 6:00 AM". */
+export function sinceWords(unix: number, now: number): string {
+  const time = new Date(unix * 1000).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const date = localDate(unix);
+  const day =
+    date === localDate(now)
+      ? "today"
+      : date === localDate(now - 86_400)
+        ? "yesterday"
+        : new Date(unix * 1000).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          });
+  return `${day} at ${time}`;
+}
+
 /** Days of history worked out from trades alone (for a range that starts mid-day). */
 export function daysFromTrades(trades: TodayTrade[]): HistoryDay[] {
   const byDate = new Map<string, HistoryDay>();

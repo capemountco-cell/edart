@@ -27,7 +27,7 @@ import {
   setStartAtLogin,
   type AwakeMode,
 } from "../lib/native";
-import { coinName, signed } from "../lib/plain";
+import { coinName, setupSince, signed } from "../lib/plain";
 import { errorText } from "../lib/useEdart";
 
 const localZone = () =>
@@ -256,11 +256,12 @@ export function MenuPanel() {
   );
 }
 
-/** The last two days' closed trades, asked for again every minute. */
+/** Today's closed trades since the current setup began, asked for again every minute. */
 function usePanelTrades(demo: boolean, now: number) {
   const [list, setList] = useState<TieredTrade[]>(() =>
     demo ? demoDashboardTrades(now) : [],
   );
+  const [setup, setSetup] = useState<{ since: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(demo);
   const minute = Math.floor(now / 60);
@@ -271,6 +272,7 @@ function usePanelTrades(demo: boolean, now: number) {
       .then((answer) => {
         if (!live) return;
         setList((answer.trades ?? []) as TieredTrade[]);
+        setSetup(answer.setup ?? null);
         setError(null);
       })
       .catch((cause) => live && setError(errorText(cause)))
@@ -279,7 +281,17 @@ function usePanelTrades(demo: boolean, now: number) {
       live = false;
     };
   }, [demo, minute]);
-  return { list, error, loaded };
+  // Only the current setup counts (local midnight when not sent).
+  const since = setupSince(setup, now);
+  const current = useMemo(
+    () =>
+      list.filter((t) => {
+        const at = tradeTime(t);
+        return at !== null && at >= since;
+      }),
+    [list, since],
+  );
+  return { list: current, error, loaded };
 }
 
 /** Keep-awake and Start at login, read from the Mac and set on it. */
