@@ -112,19 +112,23 @@ export function Dashboard({ app }: { app: Edart }) {
               {todayTotal > 0 ? ` · won ${todayWins} of ${todayTotal}` : ""}
             </span>
           </div>
-          <div className="db-tiers">
+          <div
+            className="db-tiers"
+            style={{ "--db-n": (anyMarked ? tiersShown : [UNMARKED]).length } as React.CSSProperties}
+          >
             {(anyMarked ? tiersShown : [UNMARKED]).map((t) => {
               const row = todayTable[t.key];
               return (
                 <div key={t.key} className="db-tier-box">
-                  <span className="db-tier-name">
+                  <span className="db-tier-name" title={t.name}>
                     <span className={`db-chip ${t.key}`} aria-hidden="true" />
-                    {t.name}
+                    {t.short}
                   </span>
                   <span className="db-mid">{row.count}</span>
                   <span className="db-note">
-                    {percent(row.count, todayTotal)} of today · won{" "}
-                    {percent(row.wins, row.count)}
+                    {percent(row.count, todayTotal)} of today
+                    <br />
+                    won {percent(row.wins, row.count)}
                   </span>
                 </div>
               );
@@ -297,7 +301,11 @@ export function Dashboard({ app }: { app: Edart }) {
       </section>
 
       {anyMarked && (
-        <section aria-label="By confidence" className="db-cards">
+        <section
+          aria-label="By confidence"
+          className="db-cards"
+          style={{ "--db-n": tiersShown.length } as React.CSSProperties}
+        >
           {tiersShown.map((t) => {
             const row = rangeTable[t.key];
             return (
