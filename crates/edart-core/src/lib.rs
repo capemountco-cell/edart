@@ -17,6 +17,7 @@ pub mod image;
 pub mod jpeg;
 pub mod ledger;
 pub mod mcp;
+pub mod menubar;
 pub mod mirror;
 pub mod pricefeed;
 pub mod settings;

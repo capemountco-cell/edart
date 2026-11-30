@@ -1,4 +1,5 @@
-//! The menu bar item: today's profit next to the icon. A left click opens
+//! The menu bar item: today's profit and trade count next to the icon,
+//! from the backend's trade history. A left click opens
 //! the panel (see `crate::panel`); a right click shows a menu to keep the
 //! Mac awake and open or quit Monemetrics. The Mac never trades (see
 //! `edart_core::trading::MAC_TRADING_ALLOWED`), so there is no Start.
@@ -24,13 +25,55 @@ struct Shown {
 
 static LAST: Mutex<Option<Shown>> = Mutex::new(None);
 
+/// Today's trading from the backend's history, refreshed every minute.
+/// The Mac doesn't trade, so its own trading loop has nothing to report.
+static TODAY: Mutex<Option<edart_core::menubar::Today>> = Mutex::new(None);
+
+/// How often the menu bar reads the trade history.
+const HISTORY_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Read the trade history now and every minute after, and show today's
+/// figures in the menu bar (only this setup's trades, as on the Dashboard).
+fn follow_history(app: AppHandle) {
+    let spawned = std::thread::Builder::new()
+        .name("edart-menubar-history".into())
+        .spawn(move || loop {
+            match crate::agent::history(2, "UTC", &app) {
+                Ok(answer) => {
+                    let today =
+                        edart_core::menubar::today_from_history(&answer, crate::clock::now());
+                    *TODAY.lock().unwrap_or_else(|e| e.into_inner()) = today;
+                    refresh(&app);
+                }
+                Err(why) => eprintln!("edart: menu bar couldn’t read the history: {why}"),
+            }
+            std::thread::sleep(HISTORY_EVERY);
+        });
+    if let Err(e) = spawned {
+        eprintln!("edart: couldn’t start the menu bar's history reader: {e}");
+    }
+}
+
 fn shown(app: &AppHandle) -> Shown {
     let snap = crate::tradeview::snapshot(app);
-    let (profit, closed) = snap.profit_today();
     let awake = crate::awake::state(app);
+    let history = *TODAY.lock().unwrap_or_else(|e| e.into_inner());
+    let (title, today) = match history {
+        Some(t) => (
+            edart_core::menubar::title(t),
+            awake::today_line(t.profit_cents, t.trades),
+        ),
+        None => {
+            let (profit, closed) = snap.profit_today();
+            (
+                awake::profit_title(profit),
+                awake::today_line(profit.unwrap_or(0.0), closed),
+            )
+        }
+    };
     Shown {
-        title: awake::profit_title(profit),
-        today: awake::today_line(profit.unwrap_or(0.0), closed),
+        title,
+        today,
         balance: awake::balance_line(snap.balances.last().map(|b| b.cents)),
         mode: awake.current(),
         login: awake.starts_at_login(),
@@ -148,6 +191,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     }
     builder.build(app)?;
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(s);
+    follow_history(app.clone());
     Ok(())
 }
 
