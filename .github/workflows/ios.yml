@@ -29,8 +29,15 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
+      # The optional built-in token comes from the MONEMETRICS_VIEW_TOKEN
+      # secret as an environment variable, which xcodebuild reads as a build
+      # setting and writes into Info.plist (MonemetricsBundledToken). It is
+      # never on a command line and never printed; no `set -x` here. When the
+      # secret is unset it is empty and the app asks for a token in More.
       - name: Build for iPhone, unsigned
         working-directory: ios
+        env:
+          MONEMETRICS_BUNDLED_TOKEN: ${{ secrets.MONEMETRICS_VIEW_TOKEN }}
         run: |
           set -o pipefail
           xcodebuild \
@@ -45,6 +52,26 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build | tee build.log | grep -E "error:|warning: .*\.swift|BUILD (SUCCEEDED|FAILED)" || true
           test -d build/Build/Products/Release-iphoneos/Monemetrics.app
+
+      # Says only yes or no, never the value.
+      - name: Check the built-in token
+        working-directory: ios
+        env:
+          MONEMETRICS_BUNDLED_TOKEN: ${{ secrets.MONEMETRICS_VIEW_TOKEN }}
+        run: |
+          plist=build/Build/Products/Release-iphoneos/Monemetrics.app/Info.plist
+          built=$(/usr/libexec/PlistBuddy -c "Print :MonemetricsBundledToken" "$plist" 2>/dev/null | wc -c | tr -d ' ')
+          if [ -n "$MONEMETRICS_BUNDLED_TOKEN" ]; then
+            echo "Secret MONEMETRICS_VIEW_TOKEN found: yes"
+            if [ "$built" -le 1 ]; then
+              echo "::error::The secret is set but did not reach the app's Info.plist."
+              exit 1
+            fi
+            echo "Built-in token in the app: yes"
+          else
+            echo "Secret MONEMETRICS_VIEW_TOKEN found: no"
+            echo "Built-in token in the app: no (the app will ask for one in More)"
+          fi
 
       - name: Package Monemetrics.ipa
         working-directory: ios

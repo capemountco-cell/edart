@@ -16,14 +16,18 @@ targets:
       path: Monemetrics/Info.plist
       properties:
         CFBundleDisplayName: Monemetrics
-        CFBundleShortVersionString: "0.2.0"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.2.1"
+        CFBundleVersion: "3"
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        # Filled at build time from the MONEMETRICS_BUNDLED_TOKEN environment
+        # variable (the CI job sets it from an Actions secret); empty when
+        # unset. Never put a token in this file.
+        MonemetricsBundledToken: "$(MONEMETRICS_BUNDLED_TOKEN)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.capemountco.monemetrics.ios
@@ -32,5 +36,5 @@ targets:
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.2.0"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "0.2.1"
+        CURRENT_PROJECT_VERSION: "3"

@@ -72,28 +72,45 @@ struct SetupStats: Equatable {
     /// The win rate where a win's gain covers a loss: 1 / (1 + winFraction).
     var breakEven: Double { 1 / (1 + winFraction) }
 
-    static let fallbackWinFraction = 0.081
-    static let fallbackPerDay = 20.0
     static let flatStakeCents = 50.0
+    /// No projection until this setup has at least this many trades.
+    static let minTrades = 10
 
-    static func from(_ trades: [Trade], since start: Date, now: Date) -> SetupStats {
+    /// This setup's measured figures, or nil while there are too few real
+    /// trades to measure them. Nothing here is assumed: no stand-in win
+    /// size, trade rate or win rate.
+    static func from(_ trades: [Trade], since start: Date, now: Date) -> SetupStats? {
+        guard trades.count >= minTrades else { return nil }
         let winners = trades.filter(\.won)
         let losers = trades.filter { $0.profit < 0 }
         let fractions = winners.compactMap { t -> Double? in
             guard let cost = t.costCents, cost > 0 else { return nil }
             return t.profit / cost
         }
-        let winFraction = fractions.isEmpty ? fallbackWinFraction : fractions.reduce(0, +) / Double(fractions.count)
+        guard !fractions.isEmpty else { return nil }
+        let winFraction = fractions.reduce(0, +) / Double(fractions.count)
+        // The pace: from the setup's start (or midnight) to now, measured
+        // over at least half an hour.
         let hours = now.timeIntervalSince(start) / 3600
-        let perDay = (hours >= 1 && trades.count >= 3) ? Double(trades.count) / hours * 24 : fallbackPerDay
-        let avgWin = winners.isEmpty
-            ? winFraction * flatStakeCents
-            : winners.reduce(0) { $0 + $1.profit } / Double(winners.count)
-        let avgLoss = losers.isEmpty
-            ? flatStakeCents
-            : losers.reduce(0) { $0 + abs($1.profit) } / Double(losers.count)
+        guard hours >= 0.5 else { return nil }
+        let perDay = Double(trades.count) / hours * 24
+        let avgWin = winners.reduce(0) { $0 + $1.profit } / Double(winners.count)
+        // A loss loses the stake: the measured average loss, or with no
+        // losses yet, the measured average stake.
+        let costs = trades.compactMap { t -> Double? in
+            guard let c = t.costCents, c > 0 else { return nil }
+            return c
+        }
+        let avgLoss: Double
+        if !losers.isEmpty {
+            avgLoss = losers.reduce(0) { $0 + abs($1.profit) } / Double(losers.count)
+        } else if !costs.isEmpty {
+            avgLoss = costs.reduce(0, +) / Double(costs.count)
+        } else {
+            return nil
+        }
         return SetupStats(
-            winRate: trades.isEmpty ? 0.92 : Double(winners.count) / Double(trades.count),
+            winRate: Double(winners.count) / Double(trades.count),
             trades: trades.count,
             wins: winners.count,
             winFraction: winFraction,

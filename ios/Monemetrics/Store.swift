@@ -56,7 +56,46 @@ final class Store: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var updated: Date?
     @Published private(set) var hasToken: Bool = Keychain.read() != nil
+    /// The token in use came built into this app (not pasted in More).
+    @Published private(set) var usingBuiltInToken = UserDefaults.standard.bool(forKey: Store.builtInFlag)
     @Published var now = Date()
+
+    /// Info.plist key the iPhone build fills from the MONEMETRICS_VIEW_TOKEN
+    /// Actions secret; empty when that secret isn't set.
+    static let bundledTokenKey = "MonemetricsBundledToken"
+    private static let builtInFlag = "tokenIsBuiltIn"
+    /// Set when the built-in token was removed in More, so it isn't put back.
+    private static let builtInRemovedFlag = "builtInTokenRemoved"
+
+    init() {
+        Store.installBundledTokenIfNeeded()
+        hasToken = Keychain.read() != nil
+        usingBuiltInToken = hasToken && UserDefaults.standard.bool(forKey: Store.builtInFlag)
+    }
+
+    /// With no token in the Keychain, save the built-in one there (once).
+    private static func installBundledTokenIfNeeded() {
+        guard Keychain.read() == nil,
+              !UserDefaults.standard.bool(forKey: builtInRemovedFlag),
+              let raw = Bundle.main.object(forInfoDictionaryKey: bundledTokenKey) as? String
+        else { return }
+        let token = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty, !token.hasPrefix("$(") else { return }
+        Keychain.save(token)
+        if Keychain.read() != nil {
+            UserDefaults.standard.set(true, forKey: builtInFlag)
+        }
+    }
+
+    /// Trades have loaded at least once with the current token, so the
+    /// figures on screen are real.
+    var hasData: Bool { hasToken && updated != nil }
+
+    /// LIVE: a successful fetch in the last two minutes.
+    var isLive: Bool {
+        guard hasToken, error == nil, let updated else { return false }
+        return now.timeIntervalSince(updated) < 120
+    }
 
     /// How many days of history to ask for: enough to reach back to the
     /// setup's start.
@@ -76,9 +115,22 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Save a pasted token, or with "", remove the token. Either way the
+    /// built-in one stops being used, and what was loaded is cleared.
     func setToken(_ token: String) {
-        Keychain.save(token.trimmingCharacters(in: .whitespacesAndNewlines))
+        let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        Keychain.save(trimmed)
         hasToken = Keychain.read() != nil
+        if usingBuiltInToken && trimmed.isEmpty {
+            UserDefaults.standard.set(true, forKey: Store.builtInRemovedFlag)
+        }
+        UserDefaults.standard.set(false, forKey: Store.builtInFlag)
+        usingBuiltInToken = false
+        trades = []
+        setupSince = nil
+        updated = nil
+        error = nil
+        days = 2
     }
 
     /// Refresh unless the last one was under a minute ago.
