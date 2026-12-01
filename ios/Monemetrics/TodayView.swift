@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Today: the day's net after fees in big numbers, trades by tier, trades
-/// each hour, each tier's results and the latest trades.
+/// Today: the day's net after fees, trades by confidence tier, trades each
+/// hour, and the latest trades. Only this setup's trades count.
 struct TodayView: View {
     @EnvironmentObject private var store: Store
 
@@ -15,85 +15,78 @@ struct TodayView: View {
         let scale = chartScale(hours.map(\.total).max() ?? 0)
 
         Page {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Today, after fees").font(.system(size: 15)).foregroundColor(Theme.summaryMuted)
-                    Spacer()
-                    if store.loading {
-                        ProgressView().tint(Theme.summaryMuted)
-                    } else if let updated = store.updated {
-                        Text("Updated \(Format.clock(updated))").font(.system(size: 13)).foregroundColor(Theme.summaryMuted)
+            VStack(alignment: .leading, spacing: 0) {
+                AppHeader()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        MonoLabel("Today · after fees")
+                        Spacer()
+                        if store.loading {
+                            ProgressView().tint(Theme.faint).scaleEffect(0.8)
+                        } else if let updated = store.updated {
+                            MonoLabel("Updated \(Format.clock(updated))", size: 10)
+                        }
+                    }
+                    BigMoney(cents: net, size: 58)
+                    Text(today.isEmpty
+                        ? "No trades yet today"
+                        : "\(today.count) \(today.count == 1 ? "trade" : "trades") · \(wins) won · \(today.count - wins) lost")
+                        .font(.system(size: 14)).foregroundColor(Theme.muted)
+                }
+                .padding(.top, 26)
+                .padding(.bottom, 18)
+
+                StatusNotice()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    MonoLabel("By confidence", size: 10)
+                    TierSplitBar(table: table, tiers: tiers, height: 6)
+                    VStack(spacing: 0) {
+                        ForEach(tiers) { tier in
+                            TierRow(tier: tier, figures: table[tier] ?? TierFigures())
+                                .overlay(Rectangle().fill(Theme.line).frame(height: 1), alignment: .top)
+                        }
                     }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(today.isEmpty ? "$0.00" : Format.signed(net))
-                        .font(.system(size: 52, weight: .semibold))
-                        .foregroundColor(Theme.text)
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text("\(today.count) \(today.count == 1 ? "trade" : "trades")")
-                        .font(.system(size: 17)).foregroundColor(Theme.summaryMuted)
-                }
-                TierSplitBar(table: table, tiers: tiers)
-                HStack {
-                    Text("Won \(wins) · lost \(today.count - wins)")
-                    Spacer()
-                    if let last = today.first?.time { Text("Last trade \(Format.clock(last))") }
-                }
-                .font(.system(size: 14))
-                .foregroundColor(Theme.summaryMuted)
-                StackedBars(buckets: hours, top: scale.top, futureColor: Color(hex: 0x4A3A31))
-                    .frame(height: 56)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 8)
-                    .background(Theme.summaryInner)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityLabel("Trades each hour today")
-                Text(sentence(today: today, table: table, net: net))
-                    .font(.system(size: 14)).foregroundColor(Theme.summaryText)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 22)
-            .background(Theme.summary)
+                .tile()
 
-            VStack(spacing: 0) {
-                if !store.hasToken {
-                    Notice(text: "Add your Monemetrics token in More to see your trades.").padding(.top, 18)
-                } else if let error = store.error {
-                    Notice(text: error).padding(.top, 18)
+                VStack(alignment: .leading, spacing: 10) {
+                    MonoLabel("Trades each hour", size: 10)
+                    StackedBars(buckets: hours, top: scale.top)
+                        .frame(height: 64)
+                        .accessibilityLabel("Trades each hour today")
+                    HStack {
+                        MonoLabel("12 AM", size: 10)
+                        Spacer()
+                        MonoLabel("6 AM", size: 10)
+                        Spacer()
+                        MonoLabel("12 PM", size: 10)
+                        Spacer()
+                        MonoLabel("6 PM", size: 10)
+                    }
                 }
-
-                SectionLabel(text: "By confidence").padding(.top, 18)
-                ForEach(tiers) { tier in
-                    TierRow(tier: tier, figures: table[tier] ?? TierFigures())
-                    if tier != tiers.last { Divider().overlay(Theme.line) }
-                }
+                .tile()
+                .padding(.top, 12)
 
                 if !today.isEmpty {
-                    Divider().overlay(Theme.line).padding(.vertical, 8)
-                    SectionLabel(text: "Latest trades").padding(.top, 6)
-                    ForEach(Array(today.prefix(5))) { trade in
-                        TradeRow(trade: trade, showSentence: false)
-                        Divider().overlay(Theme.line)
+                    VStack(alignment: .leading, spacing: 0) {
+                        MonoLabel("Latest trades", size: 10).padding(.bottom, 4)
+                        ForEach(Array(today.prefix(5))) { trade in
+                            TradeRow(trade: trade, showSentence: false)
+                                .overlay(Rectangle().fill(Theme.line).frame(height: 1), alignment: .top)
+                        }
                     }
+                    .tile()
+                    .padding(.top, 12)
                 }
 
                 Text("Trading runs on its own on the server. This app only shows what it did.")
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .foregroundColor(Theme.faint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 18)
+                    .padding(.top, 14)
             }
             .padding(.horizontal, 20)
         }
-    }
-
-    private func sentence(today: [Trade], table: [Tier: TierFigures], net: Double) -> String {
-        if today.isEmpty { return "No trades yet today." }
-        let high = table[.high] ?? TierFigures()
-        let direction = net > 0 ? "Up \(Format.dollars(net)) today." : net < 0 ? "Down \(Format.dollars(net)) today." : "Even today."
-        if high.count == 0 { return direction }
-        return "\(direction) High confidence won \(high.wins) of \(high.count)."
     }
 }

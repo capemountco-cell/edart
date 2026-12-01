@@ -49,14 +49,18 @@ final class Store: ObservableObject {
     static let refreshEvery: TimeInterval = 60
 
     @Published private(set) var trades: [Trade] = []
+    /// When the current setup (the trading rules now in force) began, as
+    /// the backend says; nil when it doesn't.
+    @Published private(set) var setupSince: Date?
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     @Published private(set) var updated: Date?
     @Published private(set) var hasToken: Bool = Keychain.read() != nil
     @Published var now = Date()
 
-    /// How many days of history to ask for; History's "All" asks for a year.
-    private(set) var days = 31
+    /// How many days of history to ask for: enough to reach back to the
+    /// setup's start.
+    private(set) var days = 2
 
     var base: String {
         get { UserDefaults.standard.string(forKey: "apiBase") ?? Store.defaultBase }
@@ -75,13 +79,6 @@ final class Store: ObservableObject {
     func setToken(_ token: String) {
         Keychain.save(token.trimmingCharacters(in: .whitespacesAndNewlines))
         hasToken = Keychain.read() != nil
-    }
-
-    /// Ask for at least `wanted` days (History's "All").
-    func want(days wanted: Int) async {
-        guard wanted > days else { return }
-        days = wanted
-        await load()
     }
 
     /// Refresh unless the last one was under a minute ago.
@@ -121,8 +118,20 @@ final class Store: ObservableObject {
             case 200..<300:
                 let answer = try JSONDecoder().decode(HistoryAnswer.self, from: data)
                 trades = answer.trades.sorted { ($0.time ?? .distantPast) > ($1.time ?? .distantPast) }
+                setupSince = answer.setupSince
                 error = nil
                 updated = Date()
+                // A setup older than what was asked for: ask again, far
+                // enough back (once; at most a year).
+                if let since = answer.setupSince {
+                    let need = min(365, Int((Date().timeIntervalSince(since) / 86_400).rounded(.up)) + 1)
+                    if need > days {
+                        days = need
+                        loading = false
+                        await load()
+                        return
+                    }
+                }
             case 401, 403:
                 error = "The service didn’t accept the token. Check it in More."
             case 404:
@@ -138,9 +147,22 @@ final class Store: ObservableObject {
         now = Date()
     }
 
-    /// Trades made since local midnight.
+    /// When counting starts: the setup's start, else local midnight. Only
+    /// this setup's trades count; older ones would skew every figure.
+    var setupStart: Date {
+        if let since = setupSince, since <= now { return since }
+        return Calendar.current.startOfDay(for: now)
+    }
+
+    /// Every trade since the current setup began, newest first.
+    var current: [Trade] {
+        let start = setupStart
+        return trades.filter { ($0.time ?? .distantPast) >= start }
+    }
+
+    /// This setup's trades made today.
     var today: [Trade] {
-        let start = Calendar.current.startOfDay(for: now)
+        let start = max(setupStart, Calendar.current.startOfDay(for: now))
         return trades.filter { ($0.time ?? .distantPast) >= start }
     }
 }
