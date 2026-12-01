@@ -42,3 +42,10 @@ year.
 
 First run: open More, paste the Monemetrics token (the same one as in the
 Mac app's Settings) and tap Save and check.
+
+A build can carry the token built in: set the repository's Actions secret
+`MONEMETRICS_VIEW_TOKEN` and the iPhone app workflow puts it in the app's
+Info.plist (`MonemetricsBundledToken`). On first launch the app moves it to
+the Keychain and More says "Connected with the built-in token". Anyone with
+the .ipa can read a built-in token, so only use a view-only one. With the
+secret unset the build still works and the app asks for a token as above.

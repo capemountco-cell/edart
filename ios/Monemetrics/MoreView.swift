@@ -15,7 +15,16 @@ struct MoreView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel(text: "Monemetrics token")
-                    SecureField(store.hasToken ? "Saved. Type a new one to replace it." : "Paste your token", text: $token)
+                    if store.usingBuiltInToken {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.seal.fill").foregroundColor(Theme.win)
+                            Text("Connected with the built-in token")
+                                .font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.text)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    SecureField(store.usingBuiltInToken ? "Paste a token to replace the built-in one"
+                                : store.hasToken ? "Saved. Type a new one to replace it." : "Paste your token", text: $token)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .padding(14)
@@ -24,7 +33,7 @@ struct MoreView: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.cardLine))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .accessibilityLabel("Monemetrics token")
-                    Text("The same token as in the Mac app’s Settings. It stays in this iPhone’s Keychain.")
+                    Text("The same token as in the Mac app’s Settings. It stays in this iPhone’s Keychain and is never shown.")
                         .font(.system(size: 13)).foregroundColor(Theme.faint)
                 }
 
@@ -80,7 +89,7 @@ struct MoreView: View {
                         store.setToken("")
                         saved = "Token removed from this iPhone."
                     } label: {
-                        Text("Remove the token")
+                        Text(store.usingBuiltInToken ? "Stop using the built-in token" : "Remove the token")
                             .font(.system(size: 16, weight: .semibold))
                             .frame(maxWidth: .infinity, minHeight: 46)
                             .foregroundColor(Theme.lose)

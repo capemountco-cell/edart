@@ -12,7 +12,7 @@ struct HistoryView: View {
         let fees = shown.reduce(0) { $0 + ($1.feesCents ?? 0) }
         let days = groupByDay(shown)
 
-        Page {
+        Page(requiresData: true) {
             VStack(alignment: .leading, spacing: 0) {
                 AppHeader()
 

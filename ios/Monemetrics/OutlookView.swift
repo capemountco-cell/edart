@@ -14,11 +14,9 @@ struct OutlookView: View {
         let today = store.today
         let stats = SetupStats.from(current, since: store.setupStart, now: store.now)
         let net = today.reduce(0) { $0 + $1.profit }
-        let cone = TodayCone.compute(stats: stats, todayNet: net, now: store.now)
-        let key = cacheKey(stats)
-        let result = cache[key]
+        let key = stats.map(cacheKey) ?? "none"
 
-        Page {
+        Page(requiresData: true) {
             VStack(alignment: .leading, spacing: 0) {
                 AppHeader()
 
@@ -33,156 +31,182 @@ struct OutlookView: View {
 
                 StatusNotice()
 
-                VStack(alignment: .leading, spacing: 12) {
-                    TodayChart(trades: today, cone: cone, now: store.now)
-                        .frame(height: 120)
-                    HStack {
-                        MonoLabel("12 AM", size: 10)
-                        Spacer()
-                        MonoLabel("Now", size: 10)
-                        Spacer()
-                        MonoLabel("Midnight", size: 10)
-                    }
-                    Rectangle().fill(Theme.cardLine).frame(height: 1)
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            MonoLabel("Likely by midnight", size: 10)
-                            Text(Format.money(cone.typical))
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundColor(Theme.tone(cone.typical))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 4) {
-                            MonoLabel("8 in 10 land in", size: 10)
-                            Text("\(Format.money(cone.bad)) to \(Format.money(cone.good))")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundColor(Theme.text)
-                                .minimumScaleFactor(0.7)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                if let stats {
+                    projections(stats: stats, net: net, today: today, result: cache[key])
+                } else {
+                    waiting(count: current.count)
                 }
-                .tile()
-
-                MonoLabel("Outlook").padding(.top, 28).padding(.bottom, 12)
-                Segmented(options: Horizon.allCases.map(\.label), selected: horizon.rawValue) { i in
-                    horizon = Horizon(rawValue: i) ?? .week
-                }
-
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .firstTextBaseline) {
-                        MonoLabel(horizon.period, size: 10)
-                        Spacer()
-                        Text("≈ \(result?.trades ?? horizon.trades(perDay: stats.perDay)) trades")
-                            .font(.system(size: 12)).foregroundColor(Theme.faint)
-                    }
-                    if let result {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Likely").font(.system(size: 13)).foregroundColor(Theme.muted)
-                            Text(Format.money(result.here.typical))
-                                .font(.system(size: 40, weight: .semibold))
-                                .tracking(-1.2)
-                                .foregroundColor(Theme.tone(result.here.typical))
-                                .minimumScaleFactor(0.6)
-                                .lineLimit(1)
-                        }
-                        VStack(spacing: 8) {
-                            RangeBar(bad: result.here.bad, good: result.here.good, typical: result.here.typical)
-                                .frame(height: 12)
-                            HStack {
-                                (Text("Bad ").foregroundColor(Theme.muted)
-                                    + Text(Format.money(result.here.bad)).bold().foregroundColor(Theme.tone(result.here.bad)))
-                                Spacer()
-                                (Text("Good ").foregroundColor(Theme.muted)
-                                    + Text(Format.money(result.here.good)).bold().foregroundColor(Theme.tone(result.here.good)))
-                            }
-                            .font(.system(size: 13))
-                        }
-                        Rectangle().fill(Theme.cardLine).frame(height: 1)
-                        HStack {
-                            Text("Chance it ends down").font(.system(size: 14)).foregroundColor(Theme.muted)
-                            Spacer()
-                            Text(percent(result.here.chanceDown))
-                                .font(.system(size: 20, weight: .semibold)).foregroundColor(Theme.text)
-                        }
-                    } else {
-                        HStack(spacing: 10) {
-                            ProgressView().tint(Theme.muted)
-                            Text("Working it out…").font(.system(size: 14)).foregroundColor(Theme.muted)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 150)
-                    }
-                }
-                .tile(padding: 18, strong: true)
-                .padding(.top, 12)
-
-                HStack(spacing: 8) {
-                    ForEach(BetMode.allCases) { m in
-                        Button { mode = m } label: {
-                            Text(m.label)
-                                .font(.system(size: 14, weight: .medium))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                                .foregroundColor(m == mode ? Theme.gold : Theme.muted)
-                                .background(m == mode ? Theme.gold.opacity(0.08) : Color.white.opacity(0.02))
-                                .overlay(RoundedRectangle(cornerRadius: 10)
-                                    .stroke(m == mode ? Theme.gold.opacity(0.55) : Theme.cardLine))
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(m == mode ? .isSelected : [])
-                    }
-                }
-                .padding(.top, 12)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        MonoLabel("If the win rate is", size: 10)
-                        Spacer()
-                        Text("BREAK-EVEN \(percentOne(stats.breakEven))")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .tracking(0.8)
-                            .foregroundColor(Theme.gold)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold.opacity(0.45)))
-                    }
-                    .padding(.bottom, 10)
-                    ForEach(OutlookResult.rowRates, id: \.self) { rate in
-                        let outcome = result?.rows.first(where: { $0.rate == rate })?.outcome
-                        HStack(spacing: 10) {
-                            HStack(spacing: 6) {
-                                Text(percent(rate)).font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.text)
-                                if nearest(stats.winRate) == rate {
-                                    Circle().fill(Theme.gold).frame(width: 6, height: 6)
-                                        .accessibilityLabel("closest to this setup so far")
-                                }
-                            }
-                            .frame(width: 76, alignment: .leading)
-                            Text(outcome.map { Format.money($0.typical) } ?? "—")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(outcome.map { Theme.tone($0.typical) } ?? Theme.faint)
-                            Spacer()
-                            Text(outcome.map { "\(percent($0.chanceDown)) down" } ?? "")
-                                .font(.system(size: 13)).foregroundColor(Theme.muted)
-                        }
-                        .frame(minHeight: 48)
-                        .overlay(Rectangle().fill(Theme.line).frame(height: 1), alignment: .top)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .tile(padding: 16)
-                .padding(.top, 16)
-
-                (Text("● ").foregroundColor(Theme.gold) + Text(footnote(stats)).foregroundColor(Theme.faint))
-                    .font(.system(size: 12))
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
             }
             .padding(.horizontal, 20)
         }
-        .task(id: key) { await computeIfNeeded(stats: stats, key: key) }
+        .task(id: key) {
+            if let stats { await computeIfNeeded(stats: stats, key: key) }
+        }
+    }
+
+    /// Before there are enough real trades: say so, and show no figures.
+    private func waiting(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            MonoLabel("Outlook", size: 10)
+            Text("Projections start after \(SetupStats.minTrades) trades in this setup (\(count) so far).")
+                .font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("They use only this setup’s own trades: how often it wins, what a win pays and how fast it trades. Nothing is assumed.")
+                .font(.system(size: 13)).foregroundColor(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tile()
+    }
+
+    @ViewBuilder
+    private func projections(stats: SetupStats, net: Double, today: [Trade], result: OutlookResult?) -> some View {
+        let cone = TodayCone.compute(stats: stats, todayNet: net, now: store.now)
+        VStack(alignment: .leading, spacing: 12) {
+            TodayChart(trades: today, cone: cone, now: store.now)
+                .frame(height: 120)
+            HStack {
+                MonoLabel("12 AM", size: 10)
+                Spacer()
+                MonoLabel("Now", size: 10)
+                Spacer()
+                MonoLabel("Midnight", size: 10)
+            }
+            Rectangle().fill(Theme.cardLine).frame(height: 1)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    MonoLabel("Likely by midnight", size: 10)
+                    Text(Format.money(cone.typical))
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(Theme.tone(cone.typical))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 4) {
+                    MonoLabel("8 in 10 land in", size: 10)
+                    Text("\(Format.money(cone.bad)) to \(Format.money(cone.good))")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundColor(Theme.text)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .tile()
+
+        MonoLabel("Outlook").padding(.top, 28).padding(.bottom, 12)
+        Segmented(options: Horizon.allCases.map(\.label), selected: horizon.rawValue) { i in
+            horizon = Horizon(rawValue: i) ?? .week
+        }
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                MonoLabel(horizon.period, size: 10)
+                Spacer()
+                Text("≈ \(result?.trades ?? horizon.trades(perDay: stats.perDay)) trades at this pace")
+                    .font(.system(size: 12)).foregroundColor(Theme.faint)
+            }
+            if let result {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Likely").font(.system(size: 13)).foregroundColor(Theme.muted)
+                    Text(Format.money(result.here.typical))
+                        .font(.system(size: 40, weight: .semibold))
+                        .tracking(-1.2)
+                        .foregroundColor(Theme.tone(result.here.typical))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                }
+                VStack(spacing: 8) {
+                    RangeBar(bad: result.here.bad, good: result.here.good, typical: result.here.typical)
+                        .frame(height: 12)
+                    HStack {
+                        (Text("Bad ").foregroundColor(Theme.muted)
+                            + Text(Format.money(result.here.bad)).bold().foregroundColor(Theme.tone(result.here.bad)))
+                        Spacer()
+                        (Text("Good ").foregroundColor(Theme.muted)
+                            + Text(Format.money(result.here.good)).bold().foregroundColor(Theme.tone(result.here.good)))
+                    }
+                    .font(.system(size: 13))
+                }
+                Rectangle().fill(Theme.cardLine).frame(height: 1)
+                HStack {
+                    Text("Chance it ends down").font(.system(size: 14)).foregroundColor(Theme.muted)
+                    Spacer()
+                    Text(percent(result.here.chanceDown))
+                        .font(.system(size: 20, weight: .semibold)).foregroundColor(Theme.text)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    ProgressView().tint(Theme.muted)
+                    Text("Working it out…").font(.system(size: 14)).foregroundColor(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, minHeight: 150)
+            }
+        }
+        .tile(padding: 18, strong: true)
+        .padding(.top, 12)
+
+        HStack(spacing: 8) {
+            ForEach(BetMode.allCases) { m in
+                Button { mode = m } label: {
+                    Text(m.label)
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .foregroundColor(m == mode ? Theme.gold : Theme.muted)
+                        .background(m == mode ? Theme.gold.opacity(0.08) : Color.white.opacity(0.02))
+                        .overlay(RoundedRectangle(cornerRadius: 10)
+                            .stroke(m == mode ? Theme.gold.opacity(0.55) : Theme.cardLine))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(m == mode ? .isSelected : [])
+            }
+        }
+        .padding(.top, 12)
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                MonoLabel("If the win rate is", size: 10)
+                Spacer()
+                Text("BREAK-EVEN \(percentOne(stats.breakEven))")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .tracking(0.8)
+                    .foregroundColor(Theme.gold)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold.opacity(0.45)))
+            }
+            .padding(.bottom, 10)
+            ForEach(OutlookResult.rowRates, id: \.self) { rate in
+                let outcome = result?.rows.first(where: { $0.rate == rate })?.outcome
+                HStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text(percent(rate)).font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.text)
+                        if nearest(stats.winRate) == rate {
+                            Circle().fill(Theme.gold).frame(width: 6, height: 6)
+                                .accessibilityLabel("closest to this setup so far")
+                        }
+                    }
+                    .frame(width: 76, alignment: .leading)
+                    Text(outcome.map { Format.money($0.typical) } ?? "—")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(outcome.map { Theme.tone($0.typical) } ?? Theme.faint)
+                    Spacer()
+                    Text(outcome.map { "\(percent($0.chanceDown)) down" } ?? "")
+                        .font(.system(size: 13)).foregroundColor(Theme.muted)
+                }
+                .frame(minHeight: 48)
+                .overlay(Rectangle().fill(Theme.line).frame(height: 1), alignment: .top)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .tile(padding: 16)
+        .padding(.top, 16)
+
+        (Text("● ").foregroundColor(Theme.gold) + Text(footnote(stats)).foregroundColor(Theme.faint))
+            .font(.system(size: 12))
+            .lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 10)
     }
 
     private func cacheKey(_ s: SetupStats) -> String {
@@ -213,9 +237,6 @@ struct OutlookView: View {
     }
 
     private func footnote(_ s: SetupStats) -> String {
-        if s.trades == 0 {
-            return "No trades yet in this setup, so this uses the trading service's assumptions. What-ifs, not promises."
-        }
         let w = s.wilson
         return "Now \(percent(s.winRate)) (\(s.wins) of \(s.trades)). Too few trades to be sure: the true rate could be \(percent(w.low))–\(percent(w.high)). What-ifs, not promises."
     }
@@ -224,23 +245,31 @@ struct OutlookView: View {
 private func percent(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
 private func percentOne(_ x: Double) -> String { String(format: "%.1f%%", x * 100) }
 
-/// "Monemetrics" and the gold LIVE chip, at the top of every tab.
+/// "Monemetrics" and the status chip, at the top of every tab: LIVE (gold
+/// dot) only after a successful fetch in the last two minutes, otherwise
+/// NOT CONNECTED.
 struct AppHeader: View {
+    @EnvironmentObject private var store: Store
+
     var body: some View {
+        let live = store.isLive
         HStack {
             Text("Monemetrics").font(.system(size: 17, weight: .semibold)).foregroundColor(Theme.text)
             Spacer()
             HStack(spacing: 7) {
-                Circle().fill(Theme.gold).frame(width: 6, height: 6)
-                    .overlay(Circle().stroke(Theme.gold.opacity(0.18), lineWidth: 3))
-                MonoLabel("Live", color: Theme.muted)
+                if live {
+                    Circle().fill(Theme.gold).frame(width: 6, height: 6)
+                        .overlay(Circle().stroke(Theme.gold.opacity(0.18), lineWidth: 3))
+                }
+                MonoLabel(live ? "Live" : "Not connected", color: live ? Theme.muted : Theme.faint)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Color.white.opacity(0.02))
             .overlay(Capsule().stroke(Theme.cardLine))
             .clipShape(Capsule())
-            .accessibilityLabel("Live: the server trades")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(live ? "Live: trades loaded in the last two minutes" : "Not connected")
         }
         .padding(.top, 12)
     }
@@ -422,15 +451,40 @@ struct TodayChart: View {
     }
 }
 
-/// No token yet, or the last load failed.
+/// The last load failed (the figures shown are from an earlier one).
 struct StatusNotice: View {
     @EnvironmentObject private var store: Store
 
     var body: some View {
-        if !store.hasToken {
-            Notice(text: "Add your Monemetrics token in More to see your trades.").padding(.bottom, 16)
-        } else if let error = store.error {
+        if let error = store.error {
             Notice(text: error).padding(.bottom, 16)
         }
+    }
+}
+
+/// The one thing a data tab shows before any trades have loaded: no
+/// token, a failed fetch, or still connecting. No zero-filled figures.
+struct NotConnectedState: View {
+    @EnvironmentObject private var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            MonoLabel(store.hasToken && store.error == nil ? "Connecting" : "Not connected", size: 10)
+            Text(message)
+                .font(.system(size: 16, weight: .semibold)).foregroundColor(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if store.loading {
+                ProgressView().tint(Theme.muted).padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tile()
+        .padding(.top, 26)
+    }
+
+    private var message: String {
+        if !store.hasToken { return "Add your Monemetrics token in More to see your trades." }
+        if let error = store.error { return error }
+        return "Loading your trades…"
     }
 }

@@ -14,7 +14,7 @@ struct TodayView: View {
         let hours = buckets(today, range: .day, size: RangeKey.day.sizes[1], now: store.now)
         let scale = chartScale(hours.map(\.total).max() ?? 0)
 
-        Page {
+        Page(requiresData: true) {
             VStack(alignment: .leading, spacing: 0) {
                 AppHeader()
 
