@@ -10,7 +10,8 @@ struct MoreView: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: 18) {
-                Text("More").font(.system(size: 32, weight: .bold)).foregroundColor(Theme.text)
+                AppHeader()
+                MonoLabel("Settings").padding(.top, 8)
 
                 VStack(alignment: .leading, spacing: 10) {
                     SectionLabel(text: "Monemetrics token")
@@ -55,8 +56,8 @@ struct MoreView: View {
                         .font(.system(size: 17, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundColor(Theme.ground)
-                        .background(Theme.text)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .background(Theme.gold)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
 

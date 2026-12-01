@@ -1,25 +1,76 @@
 import SwiftUI
 
-/// The app's colours: black, a warm brown summary block, and the tier
-/// colours the Mac app uses (high green, medium blue, low grey).
+/// Camu's dark look: a near-black ground, cards with a faint top-lit
+/// gradient and a hairline border, small uppercase mono labels, one gold
+/// accent. Green and red mean up and down, always with a sign or arrow.
 enum Theme {
-    static let ground = Color(hex: 0x141416)
-    static let card = Color(hex: 0x1F1F22)
-    static let cardLine = Color(hex: 0x2C2C30)
-    static let line = Color(hex: 0x26262A)
-    static let tabBar = Color(hex: 0x1B1B1E)
-    static let text = Color(hex: 0xF2F2F3)
-    static let muted = Color(hex: 0xA1A1A8)
-    static let faint = Color(hex: 0x8E8E95)
+    static let ground = Color(hex: 0x0A0A0B)
+    static let surface = Color(hex: 0x101012)
+    static let card = Color(hex: 0x141416)
+    static let raised = Color(hex: 0x1C1C1F)
+    static let cardLine = Color.white.opacity(0.075)
+    static let strongLine = Color.white.opacity(0.12)
+    static let line = Color.white.opacity(0.06)
+    static let tabBar = Color(hex: 0x101012)
+    static let text = Color(hex: 0xEDEDF0)
+    static let muted = Color(hex: 0xA3A3A9)
+    static let faint = Color(hex: 0x7E7E85)
 
-    static let summary = Color(hex: 0x33261F)
-    static let summaryInner = Color(hex: 0x2A1F19)
-    static let summaryMuted = Color(hex: 0xC9BDB5)
-    static let summaryText = Color(hex: 0xE8DCD4)
+    static let gold = Color(hex: 0xF0BF3A)
+    static let win = Color(hex: 0x5EBF5E)
+    static let lose = Color(hex: 0xF2555A)
+    static let future = Color.white.opacity(0.1)
 
-    static let win = Color(hex: 0x5FD68E)
-    static let lose = Color(hex: 0xFF7A6E)
-    static let future = Color(hex: 0x33333A)
+    /// Up green, down red.
+    static func tone(_ cents: Double) -> Color { cents < 0 ? lose : win }
+}
+
+/// "TODAY · AFTER FEES": the small uppercase mono label.
+struct MonoLabel: View {
+    let text: String
+    var color: Color = Theme.faint
+    var size: CGFloat = 11
+
+    init(_ text: String, color: Color = Theme.faint, size: CGFloat = 11) {
+        self.text = text
+        self.color = color
+        self.size = size
+    }
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: size, weight: .medium, design: .monospaced))
+            .tracking(size * 0.14)
+            .foregroundColor(color)
+    }
+}
+
+/// A card: faint top-lit gradient over the ground, hairline border.
+struct Tile: ViewModifier {
+    var padding: CGFloat = 16
+    var strong = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                LinearGradient(
+                    colors: [Color.white.opacity(strong ? 0.035 : 0.03), Color.white.opacity(0.008)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .background(Theme.ground)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(strong ? Theme.strongLine : Theme.cardLine, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+extension View {
+    func tile(padding: CGFloat = 16, strong: Bool = false) -> some View {
+        modifier(Tile(padding: padding, strong: strong))
+    }
 }
 
 extension Color {
@@ -85,6 +136,19 @@ enum Format {
     /// "+$1.24" or "−$0.26" from cents.
     static func signed(_ cents: Double) -> String {
         (cents < 0 ? "\u{2212}" : "+") + dollars(cents)
+    }
+
+    /// "+$1.24", "−$0.26", or "+$1,713" from $1,000 up.
+    static func money(_ cents: Double) -> String {
+        let dollars = abs(cents) / 100
+        let sign = cents < 0 ? "\u{2212}" : "+"
+        if dollars >= 1000 {
+            let f = NumberFormatter()
+            f.numberStyle = .decimal
+            f.maximumFractionDigits = 0
+            return sign + "$" + (f.string(from: NSNumber(value: dollars.rounded())) ?? String(Int(dollars)))
+        }
+        return sign + String(format: "$%.2f", dollars)
     }
 
     /// "▲ +$1.24" or "▼ −$0.26".

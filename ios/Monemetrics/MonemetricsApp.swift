@@ -9,6 +9,13 @@ struct MonemetricsApp: App {
         let bar = UITabBarAppearance()
         bar.configureWithOpaqueBackground()
         bar.backgroundColor = UIColor(Theme.tabBar)
+        bar.shadowColor = UIColor(Theme.cardLine)
+        let item = UITabBarItemAppearance()
+        item.normal.iconColor = UIColor(Theme.faint)
+        item.normal.titleTextAttributes = [.foregroundColor: UIColor(Theme.faint)]
+        item.selected.iconColor = UIColor(Theme.gold)
+        item.selected.titleTextAttributes = [.foregroundColor: UIColor(Theme.text)]
+        bar.stackedLayoutAppearance = item
         UITabBar.appearance().standardAppearance = bar
         UITabBar.appearance().scrollEdgeAppearance = bar
     }
@@ -17,15 +24,15 @@ struct MonemetricsApp: App {
         WindowGroup {
             TabView {
                 TodayView()
-                    .tabItem { Label("Today", systemImage: "chart.bar.fill") }
-                TrendsView()
-                    .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
+                    .tabItem { Label("Today", systemImage: "chart.bar") }
+                OutlookView()
+                    .tabItem { Label("Outlook", systemImage: "chart.xyaxis.line") }
                 HistoryView()
                     .tabItem { Label("History", systemImage: "clock") }
                 MoreView()
                     .tabItem { Label("More", systemImage: "ellipsis") }
             }
-            .tint(.white)
+            .tint(Theme.gold)
             .environmentObject(store)
             .preferredColorScheme(.dark)
             .task {

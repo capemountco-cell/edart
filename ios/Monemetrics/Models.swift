@@ -19,7 +19,7 @@ enum Tier: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .high: return Color(hex: 0x34C06F)
+        case .high: return Color(hex: 0x5EBF5E)
         case .medium: return Color(hex: 0x4C8DFF)
         case .low: return Color(hex: 0x8E939C)
         case .addon: return Color(hex: 0xFF8A3D)
@@ -154,14 +154,25 @@ struct Trade: Decodable, Identifiable {
     }
 }
 
+/// The answer of GET /api/kalshi/history: the trades, and when the current
+/// setup (the trading rules now in force) began. Any balance the answer
+/// carries is never read.
 struct HistoryAnswer: Decodable {
     let trades: [Trade]
+    let setupSince: Date?
 
-    private enum CodingKeys: String, CodingKey { case trades }
+    private enum CodingKeys: String, CodingKey { case trades, setup }
+    private enum SetupKeys: String, CodingKey { case since }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         trades = (try? c.decodeIfPresent([Trade].self, forKey: .trades)) ?? []
+        if let setup = try? c.nestedContainer(keyedBy: SetupKeys.self, forKey: .setup),
+           let since = try? setup.decodeIfPresent(String.self, forKey: .since) {
+            setupSince = ISODate.parse(since)
+        } else {
+            setupSince = nil
+        }
     }
 }
 
